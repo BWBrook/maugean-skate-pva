@@ -1,6 +1,11 @@
-# Untracked local data and outputs (fetch or regenerate by script)
+# Local read-only documentation & third-party literature archive (NEVER commit)
+/archive/
+
+# Untracked local data, raw bulk sources, and regenerable simulation outputs
 local/
 outputs/
+out/
+data-raw/
 
 # Secrets
 .env
