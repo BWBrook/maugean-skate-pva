@@ -105,7 +105,7 @@ Before running forward policy projections, the baseline mechanistic model (initi
 
 ## 6. Candidate Management & Policy Scenarios (2026–2053 & 100 yr)
 
-All production ensembles will use paired common random numbers (`run_pva_ensemble(..., seed_by = TRUE)`) across at least `1,000` replicates (deployed on `deep` / `nectar` if heavy):
+All production ensembles will use paired common random numbers (`run_pva_ensemble(..., seed_by = TRUE)`) across at least `1,000` replicates (using remote compute for heavy runs):
 
 | Scenario ID | Ecological / Policy Lever | Decision Purpose |
 |---|---|---|
