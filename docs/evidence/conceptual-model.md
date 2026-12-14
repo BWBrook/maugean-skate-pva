@@ -55,9 +55,9 @@ $$S_a(\Delta) = S_a^\Delta, \qquad p(\Delta) = 1 - (1-p)^\Delta, \qquad \phi(\De
 with acute heatwave/uplift catastrophe hazards concentrated in the Austral warm season (Nov–Apr; non-uniformly allocated). Every egg capsule tracks `(capsule_id, dam_id, sire_id(s), lay_month, elapsed_months, zone, depth_stratum, cumulative_DO_T_dose)`.
 
 **Parity gates:**
-1. *Collapsed birth-pulse test:* Reproduces $\lambda = 1.10685$ ($b = 0.85$) and $1.13512$ ($b = 1.00$).
-2. *7-month incubation renewal benchmark:* Solving $1 = \sum_a l_a m_a \lambda^{-(a + 7/12)}$ under the operational 13-yr schedule must yield **$\lambda = 1.09765$**.
-3. *Constant benign environment parity:* Seasonal model reproduces the annual benchmark growth rate within **$|\Delta r| < 0.002\text{ yr}^{-1}$** so any subsequent ranking divergence is strictly attributable to seasonal environmental mechanisms.
+1. *Collapsed birth-pulse test:* Reproduces $\lambda = 1.10685$ ($b = 0.85$, $r = 0.10152\text{ yr}^{-1}$) and $\lambda = 1.13512$ ($b = 1.00$, $r = 0.12674\text{ yr}^{-1}$).
+2. *Seasonal 0-month incubation parity:* Setting `incubation_months = 0` on the seasonal clock (implemented in Phase 3A on a native monthly grid `dt = 1/12 yr` grouped into Austral Warm `Nov–Apr` and Cool `May–Oct` so every process has a single accounting role) reproduces the collapsed annual benchmark ($\lambda = 1.10685$, $r = 0.10152\text{ yr}^{-1}$) within **$|\Delta r| < 0.002\text{ yr}^{-1}$**.
+3. *7-month incubation renewal benchmark:* Solving $1 = \sum_a l_a m_a \lambda^{-(a + 7/12)}$ under the operational 13-yr schedule preserves $R_0 = 1.97429$ identically and yields **$\lambda = 1.09765$** ($r = 0.09317\text{ yr}^{-1}$, $\Delta r = -0.00835\text{ yr}^{-1}$ relative to the zero-delay annual benchmark, because adding a 7-month incubation delay reduces growth when $R_0 > 1$). The seasonal `incubation_months = 7` IBM reproduces this exact 7-month renewal growth rate within **$|\Delta r| < 0.002\text{ yr}^{-1}$**.
 
 ---
 
@@ -75,13 +75,17 @@ Under the operational reference ($b=0.85, E=24, H=0.55, \pi=0.50$), $J = 0.16804
 3. Draw $E \in [18, 120]$ and $H \in [0.15, 0.75]$ subject to the Taroona captive joint cap **$E \times H \le 40$** (reflecting ~79 surviving hatchlings across >400 eggs / ~2 eggs every 4 days).
 4. Solve residual $J = C / (\pi b E H)$ and distribute $-\ln J$ across ages $0..3$ using hazard weights $w_a$ ($\sum w_a = 1$: reference shape vs. neonate-heavy vs. late-juvenile-heavy), rejecting draws with annualised juvenile $S_a \notin [0.25, 0.75]$ or $S_{\text{juv}} > S_{\text{adult}}$.
 
-**Three matched-$C$ discrete archetypes** (identical $C = 0.94273$, $R_0 = 1.97429$, $\lambda = 1.10685$, isolating the egg-improvement vs. headstarting ranking reversal):
+**Three matched-$C$ discrete archetypes** (exact match to $C = 0.94273$, $R_0 = 1.97429$, $\lambda = 1.10685$):
 
-| Archetype | Active Eggs ($E$) | Benign Egg Survival ($H$) | Hatch → Age 4 ($J$) | Management Sensitivity |
+| Archetype | Active Eggs ($E$) | Benign Egg Survival ($H$) | Hatch → Age 4 ($J$) | Management Sensitivity (Proportional `0..3` vs. Age-0 Neonate Bottleneck) |
 |---|---:|---:|---:|---|
-| **A (Reference)** | `24` | `0.550` | `0.16804` | Favours 40 age-1 releases (`+3.916` age-4 F) over `+1.8 pp` wild egg survival (`+3.085`) |
-| **B (High-fecundity, low-egg-surv)** | `90` | `0.147` | `0.16804` | Wild egg survival becomes high-leverage |
-| **C (High-fecundity, low-juv-surv)** | `60` | `0.450` | `0.08190` | Reverses ranking (`+1.8 pp` egg survival `+3.085` beats 40 age-1 releases); testable via ARIS juv:adult ratio |
+| **A (Reference)** | `24` | `0.550000` | `0.168045` | `40` age-1 releases (`+3.916` age-4 F) beats `+1.8 pp` wild egg survival (`+3.085`) |
+| **B (High-fecundity, low-egg-surv)** | `90` | `0.146667` | `0.168045` | Wild egg survival becomes high-leverage |
+| **C (High-fecundity, low-juv-surv)** | `60` | `0.450000` | `0.082155` | Reverses under proportional `0..3` scaling (`S1*S2*S3` drops), **eliminated** under age-0 neonate concentration (`S1*S2*S3` preserved) |
+
+**Alternative juvenile mortality allocations eliminating the apparent ranking reversal:** At fixed $(C = 0.94273, R_0 = 1.97429, \lambda = 1.10685)$—for example contrasting Reference ($E = 24, H = 0.55, J = 0.168045$) against high-fecundity/low-$J$ ($E = 45, H = 0.55, J = 0.089624$) or Archetype C ($E = 60, H = 0.45, J = 0.082155$)—the `+1.8 pp` wild egg improvement yields `+3.085` age-4 females per `100` mature females regardless of how $J$ is partitioned across ages `0..3`. By contrast, `40` released age-1 juveniles (`20 F × 0.70 × S_1 S_2 S_3`) depend strictly on post-release survival $S_1 S_2 S_3$:
+- **Proportional `0..3` hazard scaling** ($S_a' = S_a^c$ with $c = \ln J' / \ln J_{\text{ref}}$): lowers $S_1 S_2 S_3$, dropping releases to `+2.500` age-4 F (at $E=45$) and producing the apparent ranking reversal against `+3.085` egg improvement.
+- **Age-0 neonate bottleneck allocation** ($S_0'' = S_0 \cdot J' / J_{\text{ref}}$, leaving $S_1, S_2, S_3$ unchanged): preserves $S_1 S_2 S_3 = 0.27974$, keeping `40` age-1 releases at `+3.916` age-4 F and **eliminating the apparent ranking reversal**. Hence the reversal is governed by the timing of early-life mortality relative to release age ($a_{\text{rel}} = 1$), not by cumulative $J$ alone.
 
 ### 3.2 Longevity (`10 / 13 / 17 yr`), Indirect $M$, Maturity & Density Dependence
 
@@ -110,7 +114,9 @@ flowchart LR
     TH -.->|"Explicit management transfer only<br/>(donor cost tracked)"| BH
 ```
 
-- **Non-artefactual dispersal:** `disp_mh_annual` (`0.10 yr⁻¹`) is defined strictly as **total annual departure probability** from a zone. Under the null movement hypothesis (`M_null`), off-diagonal transition rates $q_{ij}$ are calibrated to satisfy detailed balance with the `55 / 25 / 20` initial composition so Markov mixing never manufactures a spurious WHA increase without DO forcing.
+- **Non-artefactual stationary dispersal:** Because $\pi_{\text{TH}} = 0.55 > \pi_{\text{SB}} + \pi_{\text{WHA}} = 0.45$, no Markov transition matrix with uniform departure rates across zones can preserve the stationary shares $\pi = (0.55, 0.25, 0.20)$. Instead, `disp_mh_annual` (`0.10 yr⁻¹`) defines the **population-weighted mean annual departure rate** $\bar{d} = \sum_i \pi_i d_i = 0.10$, and the null transition matrix $P_1$ uses exact **gravity / Metropolis–Hastings detailed balance**:
+  $$P_{1,ij} = \gamma \pi_j \quad (i \ne j), \qquad \gamma = \frac{\bar{d}}{1 - \sum_i \pi_i^2} = \frac{0.10}{0.595} = 0.1680672$$
+  yielding zone-specific annual departure probabilities $d_{\text{TH}} = 0.075630$, $d_{\text{SB}} = 0.126050$, $d_{\text{WHA}} = 0.134454$, exact stationary balance $\pi^\top P_1 = \pi^\top$, and exact continuous-time semigroup scaling $P_\Delta = (1 - \gamma_\Delta) I + \gamma_\Delta \mathbf{1}\pi^\top$ with $\gamma_\Delta = 1 - (1 - \gamma)^\Delta$ ($P_{0.5}^2 = P_1$, $P_{1/12}^{12} = P_1$) so Markov mixing never manufactures a spurious WHA increase without DO forcing.
 - **Zone-by-depth egg & mobile habitat distributions:** Because eggs are recorded across `2–52 m` and `5–30 m` (not universally `>15 m`), test **shallow-weighted** (`0–15 m`), **intermediate-mixed**, and **deep-weighted** (`>15 m`) capsule deposition weights (`egg_depth_deep_share = 0.50`, range `0.15–0.85`).
 - **Factor-based spatial DO covariance:** Replace the uniform `0.70` correlation matrix in `O2–O4` with a two-factor structure (shared deep marine-basin factor + freshwater Gordon-inflow factor) reproducing strong positive correlation among deep basin sites (`KR1, C10, C8, WH2, CH5, CHE`) and negative correlation with southern/shallow sites (`GR1, GR2, CHN, WH1`).
 
@@ -132,9 +138,11 @@ flowchart LR
 ### 5.2 Stage Exposure & Hazard-Scale Catastrophes
 
 - **DO dose–response alternatives:** Compare (1) smooth logistic on stratum DO (`do_adult_half_surv_pct = 18%`, `do_egg_half_surv_pct = 32%` with explicit slope parameters), (2) cumulative $\text{O}_2$-deficit × temperature hazard integral $D_g = \int [(c_g - DO_g(t))/c_g]_+^{\nu_g} \exp(\gamma_g (T - T_*))\,dt$ with $S_g = S_{g,0}\exp(-\kappa_g D_g)$, and (3) threshold-duration damage. Test `egg_hatch_surv_hypoxic_floor = 0.0` alongside `0.10`.
-- **Hazard-scale catastrophes (eliminating `>1` probability overflow & double-counting):**
-  $$p_g = 1 - (1 - p_{\text{adult,excess}})^{k_g}$$
-  where `p_adult,excess` represents acute mortality *beyond* baseline $M$ and chronic DO (`~15%` excess from `11/25` observed 2019 telemetry deaths minus `~7/25` expected baseline deaths, retaining Grant's `14/25` censoring assumption strictly as a historical sensitivity). Never apply both resolved DO/temperature extremes and an unresolved catastrophe shock to the same mortality event.
+- **Hazard-scale conditional catastrophes (competing risks, zero double-counting & bounded in `[0, 1]`):** Under independent competing risks ($S_{\text{tot}} = S_{\text{base}}(1 - p_{\text{adult,excess}})$), given the 2019 348-day adult baseline survival $S_{\text{base}}(348/365) = 0.695^{348/365} = 0.70692$:
+  $$p_{\text{adult,excess}} = 1 - \frac{S_{\text{tot}}}{S_{\text{base}}}$$
+  which maps the 2019 telemetry endpoints to **$p_{\text{adult,excess}} = 0.2078$** (`11/25` observed deaths, $S_{\text{tot}} = 0.56$), **`0.3776`** (Grant censored `14/25`, $S_{\text{tot}} = 0.44$), and **`0.4499`** (in-array `11/18`, $S_{\text{tot}} = 0.3889$). Stage-specific excess catastrophe mortality scales on the hazard rate:
+  $$p_{g,\text{excess}} = 1 - (1 - p_{\text{adult,excess}})^{k_g}$$
+  so applying `step_catastrophe(mortality = p_{g,excess})` followed by `step_survival(S_{g,base})` produces exact total survival $S_{g,\text{base}}(1 - p_{\text{adult,excess}})^{k_g} \in [0, 1]$ without subtracting finite probabilities or double-counting baseline $M$. Never apply both resolved DO/temperature extremes and an unresolved catastrophe shock to the same mortality event.
 
 ---
 
@@ -228,23 +236,22 @@ paired with risk constraints ($P(\min_t N_{\text{mature},t} < 50)$, $P(N_{\text{
 
 ## 9. Staged Ensemble Architecture (`V0–V5`), CRN Protocol & `V0` Acceptance Tests
 
-### 9.1 Six-Stage Workflow
-- **`V0` — Deterministic & IBM Verification (15 Acceptance Tests):**
-  1. Published benign analytical reference: $R_0 = 2.32270, \lambda = 1.13512$;
-  2. Operational breeding reference ($b = 0.85$): $R_0 = 1.97429, \lambda = 1.10685$;
-  3. Historical Grant parity (uncapped `s13` in fertility): $R_0 = 1.27444, \lambda = 1.02797$;
-  4. Corrected collapsed Grant schedule: $R_0 = 1.86547, \lambda = 1.09856$;
-  5. 7-month birthday-laying renewal benchmark: $\lambda = 1.09765$ (and seasonal-vs-annual benign parity $|\Delta r| < 0.002$);
-  6. Age-5 expected operational total hatchlings $= 8.415$;
-  7. Capsule timing: zero hatching before 7 months and zero unaccounted post-hatch interval;
-  8. Maternal independence: egg capsules survive/die by local exposure after dam mortality;
-  9. Matched-productivity ranking reversal: `E=24, J=0.168` vs. `E=45, J=0.090` reproduces Astra's `+1.8 pp` egg vs. `40` age-1 release reversal;
-  10. Strict cohort accounting (`all(summarise_accounting(res)$reconciled)` across eggs, hatchlings, deaths, ageing, movement, transfers);
-  11. Bathurst isolation: $N_{\text{Bathurst}} \equiv 0$ without explicit transfer;
-  12. Oxygen mass-unit conservation & zero injection = zero effect;
-  13. Observation independence: changing `step_survey()` parameters leaves latent trajectories bit-identical;
-  14. Null-intervention zero paired difference + serial/parallel/worker-count seed parity;
-  15. Adaptive-controller causality: yr-2/yr-5 decision rules access simulated observations only.
+### 9.1 Six-Stage Workflow (*Phase 3A `V0` Scope Guard Active*)
+> **Phase 3A Scope Note:** `V0` (`T01–T12`) focuses tightly on proving that the annual and seasonal biological machinery, five adviser corrections, cohort accounting, and `OpenPVA v2.4.0` serial/parallel execution work cleanly. Full VoI (`EVPI`/`EVSI`) and active-adaptive MSE controllers (`V4`) remain specified in Section 7.2 for later execution once simpler management comparisons are credible.
+
+- **`V0` — Deterministic & IBM Verification (12 Executable Acceptance Tests `T01–T12`):**
+  1. `T01`: Engine provenance (`OpenPVA v2.4.0` release commit `4ae7f5826da440ee93c8c9100be5cf17fef25bf2`) & `validate_age_sex_table()` on all CSV rate columns;
+  2. `T02`: Analytical benign ($R_0 = 2.32270, \lambda = 1.13512$), operational ($R_0 = 1.97429, \lambda = 1.10685$, age-5 expected hatchlings $= 8.415$), and `10/13/17 yr` cap-only & $M_{CY}$-updated longevity benchmarks;
+  3. `T03`: Historical Grant parity (`uncapped s13` in fertility: $R_0 = 1.27444, \lambda = 1.02797$) and corrected collapsed Grant ($R_0 = 1.86549, \lambda = 1.09857$);
+  4. `T04`: Corrected dual-clock parity — annual & seasonal (`incubation_months = 0`) match $r = 0.10152$ ($|\Delta r| < 0.002$), while seasonal (`incubation_months = 7`) matches the 7-month renewal target $\lambda = 1.09765, r = 0.09317$ ($|\Delta r| < 0.002$) with identical $R_0 = 1.97429$;
+  5. `T05`: Exact stationary gravity dispersal ($\pi^\top P_1 = \pi^\top$, $P_{0.5}^2 = P_1$, $P_{1/12}^{12} = P_1$, $\sum \pi_i d_i = 0.10$) and IBM null-movement MH zone share stationarity around `(0.55, 0.25, 0.20)`;
+  6. `T06`: Matched-productivity archetypes `A/B/C` (exact $J_C = 0.082155$, $C = 0.94273$, $R_0 = 1.97429, \lambda = 1.10685$);
+  7. `T07`: Alternative juvenile mortality allocation regression test — proportional `0..3` produces Astra's `+3.085` egg vs. `+2.500` age-1 release reversal while age-0 neonate bottleneck preserves `+3.916` releases > `+3.085` egg (eliminating the reversal);
+  8. `T08`: Conditional competing-risks catastrophe verification ($p_{\text{adult,excess}} = 0.2078, 0.3776, 0.4499$, combined adult/juvenile/egg survival matches exact hazard scaling);
+  9. `T09`: Seasonal capsule incubation timing (zero hatch `< 7` mo, exact post-hatch interval) and maternal independence after 100% dam removal;
+  10. `T10`: Strict cohort accounting reconciliation (`all(summarise_accounting(res)$reconciled)` and zero residuals) across annual & seasonal models;
+  11. `T11`: Bathurst isolation ($N_{\text{Bathurst}} \equiv 0$) and strict observation independence (changing `step_survey()` leaves latent census bit-identical);
+  12. `T12`: Null-intervention zero paired difference, exact fixed-seed serial/parallel parity (`workers = 1` vs `workers = 2`), and exported lifecycle diagrams (`plot(model)`).
 - **`V1` — Hindcast Competition (`2005–2025`):** Conditional historical reconstruction + `H0–HX` rejection screen + pre-registered CKMR predictions.
 - **`V2` — Fractional-Factorial Rank-Flip Screen:** 16-run two-level fractional factorial over all structural factors + matched-`C` vs. uncertain-`C` screen, promoting every factor that flips pairwise rankings into `V3`.
 - **`V3` — Core Structural Ensemble + LHS Parametric Layer:** Admissible core models × actions × climate states, with pre-generated **shared exogenous environmental/catastrophe tapes** per replicate (separate RNG streams for environment, demography, observation, introductions—never relying solely on `seed_by = TRUE`), sequential replicate expansion near zero-straddling ranking boundaries, and explicit 4-way variance reporting (MCSE, process variance, parametric uncertainty, structural divergence).
