@@ -2,122 +2,111 @@
 
 This ledger is the explicit handoff contract between the **Maugean Skate Repo Agent** (`BWBrook/maugean-skate-pva`) and the **OpenPVA Director** (`BWBrook/OpenPVA`).
 
-All entries below were **empirically proved against `OpenPVA v2.4.0` release commit `4ae7f5826da440ee93c8c9100be5cf17fef25bf2`** during Phase 3A `V0` prototyping and verification (`12/12` checks passing). Harbour-specific physics (`O1–O4` DO dynamics, bathymetric strata, zone covariance) remain local in `R/` and are excluded here.
+All entries were tested against **`OpenPVA v2.4.0` release commit `4ae7f5826da440ee93c8c9100be5cf17fef25bf2`** and **reassessed in Phase 3B (`T16`)** by benchmarking our custom global-capsule prototype (`R/model_seasonal.R`) directly against a 100% native monthly egg-stage implementation (`R/model_seasonal_native.R`). Harbour-specific physics (`O1–O4` DO dynamics, bathymetric strata, zone covariance) stay local in `R/`.
 
 ## Logging rules
 
 Log an item here **only when real skate modelling proves it**—never speculate upfront. Separate:
-- **Generalisable `OpenPVA` core/authoring candidate (`v2.5.0`):** A capability or ergonomic improvement that serves many conservation PVAs (elasmobranchs, estuarine/marine species, multi-zone metapopulations, environmental time series, stage/size dynamics, monitoring/MSE) while respecting `OpenPVA`'s pure-base-R, zero-external-Imports, zero-hidden-state architecture.
-- **Skate-specific local process (keep here in `R/`):** Species- or harbour-specific mechanics that belong naturally in a project-defined `pva_process()` / `step_process()` and should **not** bloat `OpenPVA`.
+- **Generalisable `OpenPVA` core/authoring candidate (`v2.5.0`):** A capability or ergonomic improvement that serves many conservation PVAs while respecting `OpenPVA`'s pure-base-R, zero-external-Imports, zero-hidden-state architecture.
+- **Skate-specific local process (keep here in `R/`):** Species- or harbour-specific mechanics that belong naturally in a project-defined `pva_process()` / `step_process()`.
 
-## Summary table
+## Summary table (Phase 3B Reassessed)
 
-| ID | Short title | Category | Priority | `v2.4.0` workaround status | OpenPVA Director status |
+| ID | Short title | Category | Priority | `v2.4.0` status / Phase 3B reassessment | OpenPVA Director status |
 |---|---|---|---|---|---|
-| [`V25-01`](#v25-01--native-delayed-pre-recruit--immobile-egg-capsule-stage) | Native delayed pre-recruit / immobile egg-capsule stage | `engine` | `high` | Implemented in `R/model_seasonal.R` via `state$globals$capsules` + paired `pva_process()` modules | Pending triage |
-| [`V25-02`](#v25-02--sub-annual-dt-aware-ageing-and-delay-enabled-life-table-metrics) | Sub-annual `dt`-aware ageing & delay-enabled `life_table_metrics()` | `diagnostics` | `high` | Implemented in `R/model_seasonal.R` (`age_months` + `monthly_age_maturation`) and `R/diagnostics.R` (`exact_renewal_lambda()`) | Pending triage |
-| [`V25-03`](#v25-03--allow-overrides-on-parameters-of-disabled-steps-or-ignore-inactive-parameters) | Overrides rejected for parameters used only by disabled steps | `authoring` | `medium` | Masked inactive action params manually when calling `compile_scenario()` in `scripts/run_v0_verification.R` (`T12`) | Pending triage |
-| [`V25-04`](#v25-04--formula-binding-for-dt-in-pva_model) | Formula binding for `dt` in `pva_model()` | `authoring` | `low` | Passed numeric scalar outside parameter-evidence binding in `R/model_annual.R` and `R/model_seasonal.R` | Pending triage |
-| [`V25-05`](#v25-05--plotpva_lifecycle-node-label-truncation-and-crossing-edge-overlaps) | `plot.pva_lifecycle()` node label truncation and crossing edge-label overlaps | `diagnostics` | `low` | Rendered at `2100x1050` in `scripts/run_v0_verification.R` + documented full names in step CSVs | Pending triage |
+| [`V25-01`](#v25-01--ergonomic-delayed-pre-recruit--egg-stage-abstraction) | Ergonomic delayed pre-recruit / egg-stage abstraction | `authoring` / `performance` | `medium` (reframed) | **Works natively in `v2.4.0`** (`R/model_seasonal_native.R`: `100%` `mother_id` & `pedigree = TRUE` preserved), though representing eggs inside `state$population` adds `~1.57×` agent load (`13,579` vs `8,658`) & `~2.0×` runtime (`24.66 s` vs `12.07 s` over `30` runs × `10` yr) | Pending triage |
+| [`V25-02`](#v25-02--diagnostics--ergonomics-for-sub-annual-dt--1-and-incubation-delays) | Diagnostics & ergonomics for sub-annual `dt < 1` and incubation delays | `diagnostics` | `low–medium` (downgraded) | **Native `life_table_metrics()` works to `~1e-14`** (`T16`) when expanded to monthly age + egg classes (`build_monthly_life_table()`); helper automation for `dt`-annualised $\lambda$ / birthday-gated `step_age()` would reduce boilerplate | Pending triage |
+| [`V25-03`](#v25-03--strict-override-check-on-disabled-steps) | Strict override check on disabled steps | `authoring` | `closed` | **Closed — retain existing `v2.4.0` safeguard.** Silent ineffective overrides risk masking broken parameter wiring (`T13`); `NA` masking in ensemble tables is already supported | Closed (Keep safeguard) |
+| [`V25-04`](#v25-04--formula-binding-for-dt-in-pva_model) | Formula binding for `dt` in `pva_model()` | `authoring` | `low` | Pass explicit numeric scalar `dt = 1 / 12` | Pending triage |
+| [`V25-05`](#v25-05--plotpva_lifecycle-node-truncation-crossing-edges--step_assign-role-tag) | `plot.pva_lifecycle()` label truncation, crossing edges & `step_assign(role=...)` | `diagnostics` | `medium` | Hard `~10`-char truncation and overlapping crossing edge labels persist at `2100x1050`; `step_assign()` hardcodes `role = "management"` so biological maturation renders as `"Management"` | Pending triage |
 
 ---
 
 ## Backlog entries
 
-### V25-01 — Native delayed pre-recruit / immobile egg-capsule stage
+### V25-01 — Ergonomic delayed pre-recruit / egg-stage abstraction
 
-- **Category:** `engine`
-- **Priority:** `high`
-- **Skate biological need:** Oviparous Maugean skate embryos incubate ~7 months inside immobile benthic egg cases that survive/die from local stratum hypoxia independently of maternal survival (`T09`, `T04`).
-- **Current `OpenPVA v2.4.0` workaround:** Store incubating capsules in `state$globals$capsules` (tracking `dam_id`, `patch_id`, `depth_stratum`, `elapsed_months`, `lay_time`) and coordinate two custom `pva_process()` modules in `R/model_seasonal.R` (`oviposition` + `capsule_incubation_hatch`) using `add_individuals()` + `pva_events("birth", ...)` upon hatch so `summarise_accounting()` reconciles strictly (`T10`).
-- **Why this generalises beyond Maugean skate:** Serves any oviparous marine/freshwater fish, reptile, amphibian, invertebrate, or seed-bank plant PVA where dormant/incubating stages experience local environmental exposure across steps without inheriting adult dispersal or maternal fate.
+- **Category:** `authoring` / `performance`
+- **Priority:** `medium` *(reframed in Phase 3B from `high` after native `v2.4.0` benchmark `T16`)*
+- **Skate biological need:** Oviparous egg cases incubate ~7 months in immobile bathymetric strata independently of maternal death, then hatch into free-swimming neonates carrying maternal parentage (`mother_id`, `pedigree_F`).
+- **Phase 3B native `v2.4.0` proof (`T16`):** Using native `stage = "egg"` inside `pva_population` with `age` in months, `step_age(1L)`, `step_dispersal(eligible = ~ stage == "free_swimming")`, and `step_assign(stage = "free_swimming", select = ~ stage == "egg" & age >= 7L)` in [`R/model_seasonal_native.R`](../R/model_seasonal_native.R) **works completely cleanly in `OpenPVA v2.4.0`**, retains `100%` of `mother_id` after dam removal, reconciles in `summarise_accounting()`, and runs `pedigree = TRUE` (`0.69 s` at `N0 = 400`, `3 yr`). The remaining cost is purely population inflation: including incubating eggs inside `state$population` raised peak living records from `8,658` to `13,579` and runtime from `12.07 s` to `24.66 s` (`30` runs × `10` yr), and eats into `max_dense_kinship = 2000L` capacity faster when `pedigree = TRUE`.
+- **Why this generalises beyond Maugean skate:** Many fish, elasmobranch, reptile, amphibian, and seed-bank PVAs benefit from an ergonomic sugar (e.g., optional `stage` filtering on `step_census` defaults and kinship matrix sizing) or an optional pre-recruit buffer that avoids inflating `state$population` kinship matrices with high-mortality eggs.
 - **Minimal reproducible example (`reprex`):**
 ```r
-# step_reproduction() creates free-swimming individuals at the current step only;
-# removing breeding adults at t = 0 prevents delayed births at t = 1 without custom globals.
-m <- OpenPVA::pva_model(init = OpenPVA::pva_population(sex = "F", age = 5L), n_steps = 2L) |>
-  OpenPVA::step_remove(probability = 1, eligible = ~ sex == "F", when = ~ time == 0L) |>
+# Native v2.4.0 egg-stage lifecycle retains mother_id cleanly; eggs count toward N & kinship size:
+pop <- OpenPVA::pva_population(
+  sex = c("F"), age = c(90L), stage = c("free_swimming"), mature = TRUE
+)
+m <- OpenPVA::pva_model(
+  init = pop, n_steps = 8L, dt = 1/12, pedigree = TRUE, fields = list(stage = "free_swimming")
+) |>
+  OpenPVA::step_survival(probability = 0.96) |>
+  OpenPVA::step_age(1L) |>
+  OpenPVA::step_assign("stage", "free_swimming", select = ~ stage == "egg" & age >= 7L) |>
   OpenPVA::step_reproduction(
-    breeding_probability = ~ ifelse(sex == "F", 1, 0),
-    litter_size = OpenPVA::litter_poisson(10),
-    offspring_sex = OpenPVA::offspring_sex_bernoulli(0.5)
+    ~ ifelse(stage == "free_swimming" & sex == "F" & mature & age == 91L, 1, 0),
+    OpenPVA::litter_poisson(10), OpenPVA::offspring_sex_bernoulli(0.5),
+    newborn_fields = list(stage = "egg")
   ) |>
-  OpenPVA::step_census()
+  OpenPVA::step_remove(probability = 1, eligible = ~ stage == "free_swimming" & age > 7L, when = ~ time == 0L) |>
+  OpenPVA::step_census(metrics = list(n_fs = ~ sum(stage == "free_swimming"), n_eggs = ~ sum(stage == "egg")))
 res <- OpenPVA::run_scenario(OpenPVA::compile_scenario(m, n_runs = 1L, seed = 1L))
-print(res$census[, c("phase", "time", "n_alive")])
+tail(res$census, 2)
 ```
-- **Director triage note:** *(filled by OpenPVA Director / Barry during `v2.5.0` scoping)*
+- **Director triage note:** *(Compare native `stage = "egg"` pedigree overhead at full harbour `N` before prioritising any engine changes.)*
 
-### V25-02 — Sub-annual `dt`-aware ageing and delay-enabled `life_table_metrics()`
+### V25-02 — Diagnostics & ergonomics for sub-annual `dt < 1` and incubation delays
 
 - **Category:** `diagnostics`
-- **Priority:** `high`
-- **Skate biological need:** Seasonal mechanistic prototype operates on `dt = 1/12 yr` with birthday maturation (`12` months) and a 7-month incubation delay (`T04`, exact Euler–Lotka $\lambda = 1.09765$, $R_0 = 1.97429$).
-- **Current `OpenPVA v2.4.0` workaround:** Maintain integer `age_months` alongside `age` via custom `monthly_age_maturation` process in `R/model_seasonal.R` and implement local `exact_renewal_lambda()` + `build_seasonal_initial_state()` in `R/diagnostics.R` and `R/parameters.R`.
-- **Why this generalises beyond Maugean skate:** Any seasonal or monthly PVA (`dt < 1`) for seasonal breeders or multi-month incubation/gestation species encounters integer-only `step_age(increment >= 1L)` and annual-unit `life_table_metrics()` assumptions.
+- **Priority:** `low–medium` *(downgraded in Phase 3B after verifying `OpenPVA::life_table_metrics()` matches `1.106851` and `1.097646` to `~1e-14` via monthly class expansion in `T16`)*
+- **Skate biological need:** Sub-annual seasonal clocks (`dt = 1/12 yr`) with 7-month incubation require annualised growth (`lambda_month^12`) and birthday-gated maturation (`(age - tau) %% 12 == 0`).
+- **Current `OpenPVA v2.4.0` solution:** Native `OpenPVA::life_table_metrics()` applied to the `(tau + 12*max_age + 1)` monthly vector generated by `build_monthly_life_table()` in [`R/parameters.R`](../R/parameters.R) matches analytical Euler–Lotka $\lambda$ to `2.7e-14` (`tau = 0`) and `1.1e-14` (`tau = 7`), with annualised $\lambda = \lambda_{\text{step}}^{1/\Delta t}$. Adding a `dt` parameter (or automatic $\lambda^{1/dt}$ summary) and `age` unit helper to `life_table_metrics()` / `describe_model()` would remain purely ergonomic.
 - **Minimal reproducible example (`reprex`):**
 ```r
-# Observed in OpenPVA 2.4.0:
-m <- OpenPVA::pva_model(init = OpenPVA::pva_population(sex = "F", age = 1), n_steps = 1L, dt = 1/12)
-try(OpenPVA::step_age(m, increment = 1/12) |> OpenPVA::compile_scenario())
-# Error : step 1 'age': increment must be one whole number >= 1
-# life_table_metrics() also ignores dt and incubation delay tau:
-OpenPVA::life_table_metrics(c(0.6, 0.7, 0), c(0, 1.5, 2.0), plus_group = FALSE)[c("lambda", "R0")]
+# Native OpenPVA::life_table_metrics() works on monthly + egg classes and needs ^12 scaling:
+lt <- OpenPVA::life_table_metrics(c(rep(0.55^(1/7), 7), rep(0.7^(1/12), 24), 0),
+                                  c(rep(0, 19), 5.0, rep(0, 12)), plus_group = FALSE)
+c(step_lambda = lt$lambda, annual_lambda = lt$lambda^12, R0 = lt$R0)
 ```
-- **Director triage note:** *(filled by OpenPVA Director / Barry during `v2.5.0` scoping)*
+- **Director triage note:** *(Optional convenience enhancement in `life_table_metrics()` / `describe_model()`.)*
 
-### V25-03 — Overrides rejected for parameters used only by disabled steps
+### V25-03 — Strict override check on disabled steps
 
 - **Category:** `authoring`
-- **Priority:** `medium`
-- **Skate biological need:** Null-action parity checks (`T12`) and management design tables (`A0–A17`) naturally carry zero/baseline parameter values (e.g., `captive_release_annual_n = 0L`) alongside step toggles (`enable_release = FALSE`).
-- **Current `OpenPVA v2.4.0` workaround:** Omit `captive_release_annual_n` from `overrides` whenever `enable_release = FALSE` in `scripts/run_v0_verification.R`.
-- **Why this generalises beyond Maugean skate:** Multi-action ensemble design data frames in `run_pva_ensemble()` routinely hold action intensity columns across factorial scenarios where some actions are toggled off; raising a compile error for a matching no-op or toggled-off override forces fragile column-masking boilerplate.
-- **Minimal reproducible example (`reprex`):**
-```r
-m <- OpenPVA::pva_model(
-  params = list(releases = FALSE, release_n = 40L),
-  init = OpenPVA::pva_population(sex = c("F", "M"), age = c(2L, 2L)), n_steps = 1L
-) |>
-  OpenPVA::step_introduce(count = ~release_n, fields = list(sex = "F", age = 1L), enabled = ~releases) |>
-  OpenPVA::step_census()
-try(OpenPVA::compile_scenario(m, overrides = list(releases = FALSE, release_n = 0L)))
-# Error : override 'release_n' has no effect: it is used only by the disabled step 1 'introduction'; drop the override or enable the step
-```
-- **Director triage note:** *(filled by OpenPVA Director / Barry during `v2.5.0` scoping)*
+- **Priority:** `closed` *(retained safeguard after `V0.1` parameter-binding audit `T13`)*
+- **Resolution:** Phase 3B demonstrated how dangerous silent ineffective overrides are: `OpenPVA v2.4.0`'s strict check (rejecting overrides to parameters referenced only by `enabled = FALSE` steps) catches broken parameter wiring immediately. Ensemble tables already document `NA` for inactive cells, so **no change to `OpenPVA` is requested**.
 
 ### V25-04 — Formula binding for `dt` in `pva_model()`
 
 - **Category:** `authoring`
 - **Priority:** `low`
-- **Skate biological need:** Bind `dt` directly from `data/parameter-evidence.csv` (`dt_years`) inside `pva_model()` rather than passing an unbound literal.
-- **Current `OpenPVA v2.4.0` workaround:** Pass explicit numeric scalar `dt = 1.0` / `dt = 1 / 12` in `R/model_annual.R` and `R/model_seasonal.R`.
-- **Why this generalises beyond Maugean skate:** Keeps all model metadata in the evidence table rather than splitting `dt` outside `params` (consistent with `when` and other model settings supporting formulas/parameter references).
+- **Skate biological need:** Bind `dt` directly from `data/parameter-evidence.csv` (`dt_years`) inside `pva_model()`.
+- **Current `OpenPVA v2.4.0` workaround:** Pass explicit numeric scalar `dt = 1.0` / `dt = 1 / 12` in [`R/model_annual.R`](../R/model_annual.R) and [`R/model_seasonal.R`](../R/model_seasonal.R).
 - **Minimal reproducible example (`reprex`):**
 ```r
 try(OpenPVA::pva_model(
   params = list(dt_years = 1/12),
-  init = OpenPVA::pva_population(sex = "F", age = 1L),
-  n_steps = 1L,
-  dt = ~dt_years
+  init = OpenPVA::pva_population(sex = "F", age = 1L), n_steps = 1L, dt = ~dt_years
 ))
 # Error : dt must be one positive number
 ```
-- **Director triage note:** *(filled by OpenPVA Director / Barry during `v2.5.0` scoping)*
 
-### V25-05 — `plot.pva_lifecycle()` node label truncation and crossing edge-label overlaps
+### V25-05 — `plot.pva_lifecycle()` node truncation, crossing edges & `step_assign(role=...)`
 
 - **Category:** `diagnostics`
-- **Priority:** `low`
-- **Skate biological need:** Generate publication/report-ready lifecycle flow diagrams (`T12`) for the 11-step annual model and 9-step seasonal capsule model directly from `plot(model)`.
-- **Current `OpenPVA v2.4.0` workaround:** Export at `2100x1050` resolution (`scripts/run_v0_verification.R`) so box headers stay separated, and tabulate untruncated step names alongside diagrams in `docs/evidence/v0-verification-report.md`.
-- **Why this generalises beyond Maugean skate:** Real conservation models commonly have 9–14 steps with descriptive names (`>12` chars) and multiple feedback/observation edges (`capsules`, `patch_id`, `catastrophe_event`); hard ~10-char box label truncation persists regardless of device width, and crossing diagonal/bottom global-state edge labels overlap in base-graphics rendering.
+- **Priority:** `medium`
+- **Skate biological need:** Generate readable, accurately categorised publication lifecycle diagrams from `plot(model)` (`T12`) for 9–11 step annual and seasonal models.
+- **Verified findings:**
+  1. Node labels truncate at `~10` characters (`harbour_...`, `monthly_sur...`, `capsule_inc...`) regardless of PNG width (`2100x1050`), and crossing global/state edge labels collide in the seasonal diagram (`docs/figures/lifecycle-seasonal.png`);
+  2. `step_assign()` hardcodes `role = "management"`, causing biological individual state transitions (such as `maturation` or `egg_hatching`) to be misclassified under the `"Management"` legend/colour rather than allowing `role = "demography"`.
 - **Minimal reproducible example (`reprex`):**
 ```r
-m <- OpenPVA::pva_model(init = OpenPVA::pva_population(sex = "F", age = 5L), n_steps = 1L)
-for (i in 1:10) m <- OpenPVA::step_census(m, name = paste0("long_stage_label_", i))
+m <- OpenPVA::pva_model(
+  init = OpenPVA::pva_population(sex = "F", age = 5L), n_steps = 1L,
+  fields = list(mature = FALSE)
+) |>
+  OpenPVA::step_assign(field = "mature", value = TRUE, eligible = ~ !mature, probability = 0.5, name = "biological_maturation")
 lc <- OpenPVA::describe_lifecycle(m)
-cat("nrow(lc) =", nrow(lc), "max nchar(name) =", max(nchar(lc$name)), "\n")
-# Inspecting plot(m) shows ~10-char box truncation and overlapping crossing edge labels.
+print(lc[, c("name", "role")]) # role is forced to "management"
 ```
-- **Director triage note:** *(filled by OpenPVA Director / Barry during `v2.5.0` scoping)*
+- **Director triage note:** *(Add optional `role` argument to `step_assign()` and improve node-width / edge-label deconfliction in `plot.pva_lifecycle()`.)*

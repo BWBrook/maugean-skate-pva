@@ -1,5 +1,5 @@
 # Analytical benchmarks, Euler-Lotka renewal solver, Grant (2023) parity checks,
-# IBM realized growth estimation, and verification assertion helpers.
+# IBM realized growth estimation, independent capsule conservation audit, and assertion helpers.
 
 exact_life_table <- function(schedule, timing = "post_breeding", plus_group = FALSE) {
   f_tab <- schedule$female
@@ -15,15 +15,16 @@ exact_life_table <- function(schedule, timing = "post_breeding", plus_group = FA
   lt
 }
 
-# Solve 1 = sum_a l_a * m_a * lambda^(-(a + delay_years)) on post-breeding schedule,
-# where maternal contribution at age index i occurs at exact total time (a + delay_years).
+# Exact break-even egg survival improvement delta_H* for 100 mature females vs 40 age-1 releases
+breakeven_egg_improvement <- function(E, S0, n_mat_females = 100, b = 0.85, n_rel = 40, s_rel = 0.70) {
+  (0.5 * n_rel * s_rel) / (n_mat_females * b * E * 0.5 * S0)
+}
+
 exact_renewal_lambda <- function(schedule, delay_years = 7 / 12) {
   f_tab <- schedule$female
   s <- f_tab$p_surv
   m <- f_tab$daughters_per_female
   n <- length(s)
-  # Post-breeding cohort contribution for mother surviving age (a-1)->a and reproducing at a:
-  # Effective cohort age = a + delay_years, survivorship through age a = prod(s[1:a])
   a_idx <- seq_len(n - 1L)
   l_a <- cumprod(s[a_idx])
   m_next <- m[a_idx + 1L]
@@ -43,11 +44,9 @@ grant2023_parity_check <- function(rates_table) {
   f_ref <- rates_table[rates_table$sex == "F", , drop = FALSE]
   f_ref <- f_ref[order(f_ref$age_min), , drop = FALSE]
   g_s <- f_ref$grant2023_p_surv_uncapped
-  s_egg <- exp(-(2 / 3) * 0.59) # = 0.6748038 (Grant Table 1 / Section 7.1)
-  m_female_eggs <- 9.0 * f_ref$p_mature # 18 eggs/yr * 0.5 female = 9 female eggs
+  s_egg <- exp(-(2 / 3) * 0.59)
+  m_female_eggs <- 9.0 * f_ref$p_mature
 
-  # Historical 15x15 RAMAS matrix: state 1 = egg; states 2..15 = ages 0..13;
-  # Grant's erroneous post-breeding indexing f_a = S_a * m_a (including uncapped s13)
   l15 <- matrix(0, nrow = 15L, ncol = 15L)
   l15[2L, 1L] <- s_egg
   for (i in 1:13) {
@@ -57,7 +56,6 @@ grant2023_parity_check <- function(rates_table) {
   lam_hist <- Re(eigen(l15, only.values = TRUE)$values[1L])
   r0_hist <- sum(c(1, cumprod(c(s_egg, g_s[1:13]))) * c(0, g_s * m_female_eggs))
 
-  # Corrected collapsed post-breeding 14x14 schedule (removing indexing error & egg dead-time)
   g_s_cap <- c(g_s[1:13], 0)
   col <- OpenPVA::life_table_metrics(
     survival = g_s_cap,
@@ -105,6 +103,71 @@ estimate_ibm_growth_rate <- function(
     n_runs = n_reps,
     window_years = c(t_min_years, t_max_years)
   )
+}
+
+# Verify exact capsule-pool conservation across capsule_incubation_hatch & oviposition
+# events (before/died/hatched/laid/after + inter-step continuity + living birth match).
+verify_capsule_accounting <- function(result) {
+  ev <- result$events
+  if (is.null(ev) || !nrow(ev)) {
+    stop("result$events is required for verify_capsule_accounting()", call. = FALSE)
+  }
+  cap_types <- c(
+    "capsule_before_hatch", "capsule_died", "capsule_hatched", "capsule_after_hatch",
+    "capsule_before_ovi", "capsule_laid", "capsule_after_ovi"
+  )
+  ev_sub <- ev[ev$phase == "interval" & ev$event_type %in% cap_types, , drop = FALSE]
+  runs <- sort(unique(ev$run[ev$phase == "interval"]))
+  times <- sort(unique(ev$time[ev$phase == "interval"]))
+
+  # Map living births recorded in OpenPVA population accounting per (run, time)
+  births_ev <- ev[ev$phase == "interval" & ev$event_type == "birth" &
+                    ev$process_name == "capsule_incubation_hatch", , drop = FALSE]
+
+  get_val <- function(df, r, t, tp) {
+    m <- df$value[df$run == r & df$time == t & df$event_type == tp]
+    if (!length(m)) 0 else sum(m)
+  }
+
+  rows <- list()
+  for (r in runs) {
+    ev_r <- ev_sub[ev_sub$run == r, , drop = FALSE]
+    br_r <- births_ev[births_ev$run == r, , drop = FALSE]
+    prev_end <- NA_real_
+    for (t in times) {
+      b_h <- get_val(ev_r, r, t, "capsule_before_hatch")
+      d_h <- get_val(ev_r, r, t, "capsule_died")
+      h_h <- get_val(ev_r, r, t, "capsule_hatched")
+      a_h <- get_val(ev_r, r, t, "capsule_after_hatch")
+      b_o <- get_val(ev_r, r, t, "capsule_before_ovi")
+      l_o <- get_val(ev_r, r, t, "capsule_laid")
+      a_o <- get_val(ev_r, r, t, "capsule_after_ovi")
+      pop_b <- if (nrow(br_r)) sum(br_r$value[br_r$time == t]) else 0
+
+      res_hatch <- a_h - (b_h - d_h - h_h)
+      res_handoff <- b_o - a_h
+      res_ovi <- a_o - (b_o + l_o)
+      res_cont <- if (is.na(prev_end)) 0 else b_h - prev_end
+      res_birth <- h_h - pop_b
+      prev_end <- a_o
+
+      ok <- all(c(res_hatch, res_handoff, res_ovi, res_cont, res_birth) == 0) &&
+        min(b_h, d_h, h_h, a_h, b_o, l_o, a_o) >= 0
+
+      rows[[length(rows) + 1L]] <- data.frame(
+        run = r, time = t,
+        before_hatch = b_h, died = d_h, hatched = h_h, after_hatch = a_h,
+        laid = l_o, after_ovi = a_o,
+        res_hatch = res_hatch, res_handoff = res_handoff,
+        res_ovi = res_ovi, res_cont = res_cont, res_birth = res_birth,
+        reconciled = ok,
+        stringsAsFactors = FALSE
+      )
+    }
+  }
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  out
 }
 
 assert_check <- function(id, name, passed, observed, expected, tolerance, detail = "") {

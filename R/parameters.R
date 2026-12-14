@@ -35,7 +35,22 @@ load_skate_parameters <- function(
   list(param_table = param_table, params = params, rates_table = rates_table)
 }
 
-# Extend VBGF length-at-age beyond max observed row via exact geometric increment.
+# Apply explicit scalar/vector overrides cleanly onto a parameter list.
+resolve_param_list <- function(bundle, overrides = list(), explicit = list()) {
+  p <- bundle$params
+  if (length(explicit)) {
+    for (nm in names(explicit)) {
+      if (!is.null(explicit[[nm]])) p[[nm]] <- explicit[[nm]]
+    }
+  }
+  if (length(overrides)) {
+    for (nm in names(overrides)) {
+      if (!is.null(overrides[[nm]])) p[[nm]] <- overrides[[nm]]
+    }
+  }
+  p
+}
+
 .extend_vbgf_vector <- function(tl_vec, target_len) {
   n <- length(tl_vec)
   if (target_len <= n) return(tl_vec[seq_len(target_len)])
@@ -67,21 +82,25 @@ load_skate_parameters <- function(
 
 build_life_schedule <- function(
     rates_table,
-    max_age = 13L,
+    params = NULL,
+    max_age = NULL,
     longevity_mode = c("cap_only", "m_cy_updated"),
-    archetype = c("reference", "A", "B", "C", "astra_E45"),
+    archetype = c("none", "reference", "A", "B", "C", "astra_E45"),
+    match_productivity = NULL,
     juv_alloc = c("reference", "proportional_0_3", "age0_neonate"),
-    b = 0.85,
+    b = NULL,
     E = NULL,
     H = NULL,
-    female_prob = 0.50,
+    female_prob = NULL,
     maturity_col = c("p_mature", "p_mature_vbgf")) {
   longevity_mode <- match.arg(longevity_mode)
   archetype <- match.arg(archetype)
   juv_alloc <- match.arg(juv_alloc)
   maturity_col <- match.arg(maturity_col)
-  max_age <- as.integer(max_age)
-  if (max_age < 7L) stop("max_age must be >= 7", call. = FALSE)
+
+  if (is.null(match_productivity)) {
+    match_productivity <- archetype %in% c("A", "B", "C", "astra_E45")
+  }
 
   f_ref <- rates_table[rates_table$sex == "F", , drop = FALSE]
   f_ref <- f_ref[order(f_ref$age_min), , drop = FALSE]
@@ -96,6 +115,7 @@ build_life_schedule <- function(
 
   arch_defaults <- switch(
     archetype,
+    none = list(E = e_ref, H = h_ref, J = j_ref),
     reference = list(E = e_ref, H = h_ref, J = j_ref),
     A = list(E = e_ref, H = h_ref, J = j_ref),
     B = list(E = 90.0, H = eh_ref / 90.0, J = j_ref),
@@ -103,12 +123,36 @@ build_life_schedule <- function(
     astra_E45 = list(E = 45.0, H = 0.55, J = ehj_ref / (45.0 * 0.55))
   )
 
-  e_use <- if (is.null(E)) arch_defaults$E else as.numeric(E)
-  h_use <- if (is.null(H)) arch_defaults$H else as.numeric(H)
-  j_target <- if (is.null(E) && is.null(H)) {
-    arch_defaults$J
+  # Strict resolution order: explicit arg > params list > archetype/CSV default
+  max_age_use <- as.integer(
+    if (!is.null(max_age)) max_age else if (!is.null(params$max_age)) params$max_age else 13L
+  )
+  if (max_age_use < 7L) stop("max_age must be >= 7", call. = FALSE)
+
+  b_use <- as.numeric(
+    if (!is.null(b)) b else if (!is.null(params$breeding_prob_baseline)) params$breeding_prob_baseline else 0.85
+  )
+  e_use <- as.numeric(
+    if (!is.null(E)) E
+    else if (archetype != "none") arch_defaults$E
+    else if (!is.null(params$wild_eggs_per_mature_female)) params$wild_eggs_per_mature_female
+    else e_ref
+  )
+  h_use <- as.numeric(
+    if (!is.null(H)) H
+    else if (archetype != "none") arch_defaults$H
+    else if (!is.null(params$egg_hatch_surv_benign)) params$egg_hatch_surv_benign
+    else h_ref
+  )
+  fp_use <- as.numeric(
+    if (!is.null(female_prob)) female_prob else if (!is.null(params$offspring_female_prob)) params$offspring_female_prob else 0.50
+  )
+
+  # CRITICAL V0.1 fix: NEVER compensate J unless match_productivity = TRUE!
+  j_target <- if (isTRUE(match_productivity)) {
+    if (is.null(E) && is.null(H) && archetype != "none") arch_defaults$J else ehj_ref / (e_use * h_use)
   } else {
-    ehj_ref / (e_use * h_use)
+    j_ref
   }
 
   if (abs(j_target - j_ref) > 1e-12 && juv_alloc == "reference") {
@@ -117,12 +161,12 @@ build_life_schedule <- function(
 
   chen_yuan <- function(a_max) exp(1.46 - 1.01 * log(a_max))
   delta_m <- if (longevity_mode == "m_cy_updated") {
-    (1 / 3) * (chen_yuan(max_age) - chen_yuan(13))
+    (1 / 3) * (chen_yuan(max_age_use) - chen_yuan(13))
   } else {
     0
   }
 
-  n_ages <- max_age + 1L
+  n_ages <- max_age_use + 1L
   build_sex <- function(sex_df, is_female) {
     m_base <- -log(sex_df$p_surv_uncapped)
     n_base <- nrow(sex_df)
@@ -135,7 +179,7 @@ build_life_schedule <- function(
     s_surv <- s_uncapped
     s_surv[n_ages] <- 0
 
-    if (abs(j_target - j_ref) > 1e-12) {
+    if (abs(j_target - j_ref) > 1e-12 && isTRUE(match_productivity)) {
       if (juv_alloc == "proportional_0_3") {
         c_pow <- log(j_target) / log(j_ref)
         s_surv[1:4] <- s_surv[1:4]^c_pow
@@ -159,11 +203,11 @@ build_life_schedule <- function(
     }
     mat_haz <- .compute_maturation_hazard(mat_ext)
     tl_ext <- .extend_vbgf_vector(sex_df$tl_mm_vbgf, n_ages)
-    daughters <- if (is_female) female_prob * b * mat_ext * e_use * h_use else rep(0, n_ages)
+    daughters <- if (is_female) fp_use * b_use * mat_ext * e_use * h_use else rep(0, n_ages)
 
     data.frame(
-      age_min = seq.int(0L, max_age),
-      age_max = c(seq.int(0L, max_age - 1L), Inf),
+      age_min = seq.int(0L, max_age_use),
+      age_max = c(seq.int(0L, max_age_use - 1L), Inf),
       sex = rep(sex_df$sex[[1L]], n_ages),
       tl_mm_vbgf = round(tl_ext, 4),
       p_surv = s_surv,
@@ -181,11 +225,9 @@ build_life_schedule <- function(
   rownames(rates_df) <- NULL
 
   j_realized <- prod(f_out$p_surv[1:4])
-  c_coord <- female_prob * b * e_use * h_use * j_realized
-  l4 <- sum(cumprod(f_out$p_surv[4:(max_age)]) / f_out$p_surv[4L] * f_out$p_mature[5:n_ages])
-  # L4 defined as expected mature female-years lived from age 4 onward per age-4 female:
+  c_coord <- fp_use * b_use * e_use * h_use * j_realized
   l4_exact <- sum(
-    c(1, cumprod(f_out$p_surv[5:max_age])) * f_out$p_mature[5:n_ages]
+    c(1, cumprod(f_out$p_surv[5:max_age_use])) * f_out$p_mature[5:n_ages]
   )
 
   list(
@@ -193,19 +235,112 @@ build_life_schedule <- function(
     female = f_out,
     male = m_out,
     params = list(
-      max_age = max_age,
+      max_age = max_age_use,
       longevity_mode = longevity_mode,
       archetype = archetype,
+      match_productivity = isTRUE(match_productivity),
       juv_alloc = juv_alloc,
-      b = b,
+      b = b_use,
       E = e_use,
       H = h_use,
       J = j_realized,
       C = c_coord,
       L4 = l4_exact,
-      female_prob = female_prob,
+      female_prob = fp_use,
       maturity_col = maturity_col
     )
+  )
+}
+
+# Build exact monthly OpenPVA rate table + life_table_metrics vectors for both
+# tau = 0 (no separate egg class) and tau > 0 (egg classes 0..(tau-1), free-swimming tau..).
+build_monthly_life_table <- function(schedule, incubation_months = 7L) {
+  tau <- as.integer(incubation_months)
+  f_tab <- schedule$female
+  m_tab <- schedule$male
+  max_age <- as.integer(schedule$params$max_age)
+  b_use <- schedule$params$b
+  e_use <- schedule$params$E
+  h_use <- schedule$params$H
+  fp_use <- schedule$params$female_prob
+
+  n_fs <- 12L * max_age + 1L # free-swimming ages 0..(12*max_age) relative to hatch
+  n_tot <- tau + n_fs
+
+  make_sex_rows <- function(sex_df, is_female) {
+    age_idx <- seq.int(0L, n_tot - 1L)
+    fs_age_mo <- age_idx - tau
+    is_egg <- fs_age_mo < 0L
+    fs_year <- pmin(max_age, pmax(0L, fs_age_mo %/% 12L))
+    p_surv_m <- numeric(n_tot)
+    if (tau > 0L) {
+      p_surv_m[is_egg] <- h_use^(1 / tau)
+    }
+    p_surv_m[!is_egg] <- sex_df$p_surv[fs_year[!is_egg] + 1L]^(1 / 12)
+    p_surv_m[n_tot] <- 0
+
+    # Maturation hazard applies strictly on birthday months (fs_age_mo > 0 & %% 12 == 0)
+    is_bday <- (!is_egg) & (fs_age_mo > 0L) & ((fs_age_mo %% 12L) == 0L)
+    p_mat_haz_m <- numeric(n_tot)
+    p_mat_haz_m[is_bday] <- sex_df$p_mature_hazard[fs_year[is_bday] + 1L]
+
+    # Monthly fecundity in daughters per female:
+    # For tau > 0, egg survival H is realized across classes 0..(tau-1) so raw daughters = fp * b * p_mature * E
+    # For tau == 0, hatched daughters = fp * b * p_mature * E * H
+    daughters_m <- numeric(n_tot)
+    if (is_female) {
+      mult <- if (tau > 0L) fp_use * b_use * e_use else fp_use * b_use * e_use * h_use
+      daughters_m[is_bday] <- sex_df$p_mature[fs_year[is_bday] + 1L] * mult
+    }
+
+    # Smooth monthly TL interpolation via VBGF fraction of year
+    frac_age <- pmax(0, fs_age_mo / 12)
+    a_lo <- pmin(max_age, floor(frac_age))
+    a_hi <- pmin(max_age, a_lo + 1)
+    w <- frac_age - a_lo
+    tl_m <- ifelse(
+      is_egg,
+      0,
+      (1 - w) * sex_df$tl_mm_vbgf[a_lo + 1L] + w * sex_df$tl_mm_vbgf[a_hi + 1L]
+    )
+
+    df <- data.frame(
+      age_min = age_idx,
+      age_max = c(seq.int(0L, n_tot - 2L), Inf),
+      sex = rep(sex_df$sex[[1L]], n_tot),
+      is_egg = as.integer(is_egg),
+      p_surv_month = p_surv_m,
+      p_mature_hazard_month = p_mat_haz_m,
+      tl_mm_month = round(tl_m, 4),
+      daughters_per_female_month = daughters_m,
+      stringsAsFactors = FALSE
+    )
+    list(table = df, survival = p_surv_m, fecundity = daughters_m)
+  }
+
+  f_res <- make_sex_rows(f_tab, TRUE)
+  m_res <- make_sex_rows(m_tab, FALSE)
+  rates_df <- rbind(f_res$table, m_res$table)
+  rownames(rates_df) <- NULL
+
+  lt <- OpenPVA::life_table_metrics(
+    survival = f_res$survival,
+    fecundity = f_res$fecundity,
+    timing = "post_breeding",
+    plus_group = FALSE
+  )
+
+  list(
+    rates = rates_df,
+    survival_f = f_res$survival,
+    fecundity_f = f_res$fecundity,
+    lambda_month = lt$lambda,
+    lambda_annualized = lt$lambda^12,
+    r_annualized = log(lt$lambda) * 12,
+    R0 = lt$R0,
+    tau = tau,
+    n_tot = n_tot,
+    life_table = lt
   )
 }
 
@@ -251,7 +386,6 @@ stage_catastrophe_mortality <- function(p_adult_excess, k_stage) {
   1 - (1 - p_adult_excess)^k_stage
 }
 
-# Deterministic nearest-integer apportionment preserving exact total sum.
 .apportion_counts <- function(total, weights) {
   if (total == 0L) return(integer(length(weights)))
   weights <- pmax(0, weights)
@@ -268,6 +402,7 @@ stage_catastrophe_mortality <- function(p_adult_excess, k_stage) {
 }
 
 .assign_spatial_shares <- function(n, shares) {
+  if (n == 0L) return(character(0))
   patch_names <- names(shares)
   p_shares <- shares / sum(shares)
   grid_idx <- integer(n)
@@ -293,10 +428,11 @@ build_initial_population <- function(
     n0 = 3177L,
     schedule,
     shares = c(MH_TableHead = 0.55, MH_SwanBasin = 0.25, MH_WHA = 0.20),
-    female_prob = 0.50,
+    female_prob = NULL,
     use_stable_age = TRUE,
     age_months_offset = 0L) {
   n0 <- as.integer(n0)
+  if (is.null(female_prob)) female_prob <- schedule$params$female_prob
   f_tab <- schedule$female
   m_tab <- schedule$male
   n_ages <- nrow(f_tab)
@@ -343,63 +479,81 @@ build_seasonal_initial_state <- function(
     schedule,
     incubation_months = 7L,
     shares = c(MH_TableHead = 0.55, MH_SwanBasin = 0.25, MH_WHA = 0.20),
-    female_prob = 0.50,
-    deep_share = 0.50) {
+    female_prob = NULL,
+    deep_share = 0.50,
+    include_eggs_in_population = FALSE) {
   n0 <- as.integer(n0)
-  tau <- as.integer(incubation_months)
-  f_tab <- schedule$female
-  m_tab <- schedule$male
-  s_f <- f_tab$p_surv
-  m_f <- f_tab$daughters_per_female
-  h_surv <- schedule$params$H
-
-  n_fs <- 12L * as.integer(schedule$params$max_age) + 1L
-  n_tot <- n_fs + tau
-  proj <- matrix(0, nrow = n_tot, ncol = n_tot)
-  for (am in seq.int(0L, n_fs - 2L)) {
-    a <- am %/% 12L
-    p_s <- s_f[a + 1L]^(1 / 12)
-    proj[am + 2L, am + 1L] <- p_s
-    if ((am + 1L) %% 12L == 0L) {
-      k <- (am + 1L) %/% 12L
-      if (tau == 0L) {
-        proj[1L, am + 1L] <- proj[1L, am + 1L] + p_s * m_f[k + 1L]
-      } else {
-        proj[n_fs + 1L, am + 1L] <- proj[n_fs + 1L, am + 1L] + p_s * (m_f[k + 1L] / h_surv)
-      }
-    }
-  }
-  if (tau > 0L) {
-    p_egg <- h_surv^(1 / tau)
-    for (e in seq.int(0L, tau - 1L)) {
-      if (e + 1L < tau) {
-        proj[n_fs + e + 2L, n_fs + e + 1L] <- p_egg
-      } else {
-        proj[1L, n_fs + e + 1L] <- p_egg
-      }
-    }
-  }
-
-  ev <- eigen(proj)
-  idx <- which.max(Re(ev$values))
-  vec <- abs(Re(ev$vectors[, idx]))
-  v_fs <- vec[seq_len(n_fs)]
+  if (is.null(female_prob)) female_prob <- schedule$params$female_prob
+  mlt <- build_monthly_life_table(schedule, incubation_months = incubation_months)
+  tau <- mlt$tau
+  vec <- mlt$life_table$stable_age
+  n_tot <- mlt$n_tot
+  fs_idx <- seq.int(tau + 1L, n_tot)
+  v_fs <- vec[fs_idx]
   scale_n <- n0 / sum(v_fs)
 
   n_f <- as.integer(round(n0 * female_prob))
   n_m <- n0 - n_f
   f_cnt <- .apportion_counts(n_f, v_fs)
   m_cnt <- .apportion_counts(n_m, v_fs)
-  am_vec <- as.integer(c(rep(seq.int(0L, n_fs - 1L), f_cnt), rep(seq.int(0L, n_fs - 1L), m_cnt)))
-  age_classes <- seq.int(0L, n_fs - 1L) %/% 12L
+  am_vec <- as.integer(c(rep(seq.int(0L, length(fs_idx) - 1L), f_cnt),
+                         rep(seq.int(0L, length(fs_idx) - 1L), m_cnt)))
+  age_years <- am_vec %/% 12L
   mature_vec <- as.logical(c(
-    .stratified_maturation(f_cnt, age_classes, f_tab$p_mature),
-    .stratified_maturation(m_cnt, age_classes, m_tab$p_mature)
+    .stratified_maturation(f_cnt, seq.int(0L, length(fs_idx) - 1L) %/% 12L, schedule$female$p_mature),
+    .stratified_maturation(m_cnt, seq.int(0L, length(fs_idx) - 1L) %/% 12L, schedule$male$p_mature)
   ))
+
+  if (isTRUE(include_eggs_in_population)) {
+    # Native OpenPVA egg stage: append egg counts across classes 0..(tau-1)
+    egg_vec <- integer(0)
+    if (tau > 0L) {
+      egg_cnt <- as.integer(round(vec[seq_len(tau)] * scale_n))
+      n_e <- sum(egg_cnt)
+      if (n_e > 0L) {
+        n_ef <- as.integer(round(n_e * female_prob))
+        n_em <- n_e - n_ef
+        ef_cnt <- .apportion_counts(n_ef, vec[seq_len(tau)])
+        em_cnt <- .apportion_counts(n_em, vec[seq_len(tau)])
+        e_ages <- as.integer(c(rep(seq.int(0L, tau - 1L), ef_cnt),
+                               rep(seq.int(0L, tau - 1L), em_cnt)))
+        e_sex <- c(rep("F", n_ef), rep("M", n_em))
+        e_depth <- ifelse((seq_len(n_e) / n_e) <= deep_share, ">15m", "0-15m")
+        all_age <- c(e_ages, as.integer(am_vec + tau))
+        all_sex <- c(e_sex, c(rep("F", n_f), rep("M", n_m)))
+        all_stage <- c(rep("egg", n_e), rep("free_swimming", n0))
+        all_depth <- c(e_depth, rep("free_swimming", n0))
+        all_mature <- c(rep(FALSE, n_e), mature_vec)
+        all_patch <- c(.assign_spatial_shares(n_e, shares), .assign_spatial_shares(n0, shares))
+        pop_native <- OpenPVA::pva_population(
+          sex = all_sex,
+          age = all_age,
+          stage = all_stage,
+          depth_stratum = all_depth,
+          patch_id = all_patch,
+          mature = all_mature,
+          released_new = rep(FALSE, n_e + n0),
+          wildborn = rep(TRUE, n_e + n0)
+        )
+        return(list(population = pop_native, capsules = NULL))
+      }
+    }
+    pop_native <- OpenPVA::pva_population(
+      sex = c(rep("F", n_f), rep("M", n_m)),
+      age = as.integer(am_vec + tau),
+      stage = rep("free_swimming", n0),
+      depth_stratum = rep("free_swimming", n0),
+      patch_id = .assign_spatial_shares(n0, shares),
+      mature = mature_vec,
+      released_new = rep(FALSE, n0),
+      wildborn = rep(TRUE, n0)
+    )
+    return(list(population = pop_native, capsules = NULL))
+  }
 
   pop <- OpenPVA::pva_population(
     sex = c(rep("F", n_f), rep("M", n_m)),
-    age = as.integer(am_vec %/% 12L),
+    age = as.integer(age_years),
     age_months = am_vec,
     patch_id = .assign_spatial_shares(n0, shares),
     mature = mature_vec,
@@ -412,7 +566,7 @@ build_seasonal_initial_state <- function(
     depth_stratum = character(), elapsed_months = integer(), lay_time = integer()
   )
   if (tau > 0L) {
-    cap_cnt <- as.integer(round(vec[seq.int(n_fs + 1L, n_tot)] * scale_n))
+    cap_cnt <- as.integer(round(vec[seq_len(tau)] * scale_n))
     n_c <- sum(cap_cnt)
     if (n_c > 0L) {
       c_el <- rep(seq.int(0L, tau - 1L), cap_cnt)

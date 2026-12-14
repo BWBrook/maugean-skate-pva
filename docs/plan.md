@@ -56,20 +56,18 @@ Catch structural ecological flaws, parameter-scale mismatches, or missing manage
 
 ## Phase 3 — Model-by-doing (`OpenPVA v2.4.0` → `v2.5.0`) & policy PVA
 
-### Step 3A — Baseline prototype in `OpenPVA v2.4.0`
-- Build the baseline skate lifecycle cleanly in `OpenPVA v2.4.0` using `pva_model() |> step_*()` directly against `data/parameter-evidence.csv` and `data/vital-rates.csv`, using `step_process()` for any mechanism `v2.4.0` cannot express natively.
-- Verify every prototype immediately:
-  - Visual & provenance audit (`plot(model)`, `describe_model(model)`, `describe_parameters(model)`);
-  - Strict cohort accounting (`all(summarise_accounting(res)$reconciled)`);
-  - Deterministic growth sanity check (`life_table_metrics()`) under baseline benign conditions;
-  - Exact seed reproducibility across serial and parallel backends.
-- Record every genuine, generalisable engine/authoring limitation in [`docs/openpva-v2.5-backlog.md`](openpva-v2.5-backlog.md).
+### Phase 3A — `V0` verification & annual/seasonal prototyping (`OpenPVA v2.4.0`)
+- Verify the actual `OpenPVA v2.4.0` release commit (`4ae7f58`), build modular annual (`dt = 1 yr`) and seasonal capsule (`dt = 1/12 yr`) baselines directly against `data/parameter-evidence.csv` and `data/vital-rates.csv`, and validate lifecycle diagrams, strict cohort accounting, serial/parallel seed parity, and the five Phase 2/3A mathematical corrections (`T01–T12`).
 
-### Step 3B — Handoff to `OpenPVA Director` for `OpenPVA v2.5.0`
-- Once the working skate prototype proves which features are genuinely generalisable and high-leverage (not speculative!), hand the curated backlog in `docs/openpva-v2.5-backlog.md` to Barry and the **OpenPVA Director**.
-- The Director oversees `OpenPVA v2.5.0` implementation, cross-lab verification, CI, and release on `BWBrook/OpenPVA`.
+### Phase 3B — `V0.1` corrective pass, `O1–O4` harbour physics & `V1` historical data assembly
+- Tighten parameter propagation (`build_life_schedule()` with zero silent $J$ compensation), independent egg-capsule conservation & incubation-wide catastrophe exposure, decoupled exogenous CRN tapes, and a native monthly egg-stage benchmark (`R/model_seasonal_native.R`).
+- Build and mass-conservation-verify `O1–O4` harbour oxygen physics (`R/harbour_physics.R`) and assemble public `V1` historical observation/forcing CSVs plus the CSIRO NESP 4.25 CKMR pre-registration lock (`T13–T18`).
+- Reassess empirical friction findings in [`docs/openpva-v2.5-backlog.md`](openpva-v2.5-backlog.md) against the native monthly egg-stage implementation.
 
-### Step 3C — Production scenarios, sensitivity & final cross-lab audit
-- Refactor the skate PVA cleanly onto `OpenPVA v2.5.0` (dropping obsolete local workarounds).
-- Run hindcast diagnostics, paired conservation management scenarios (`run_pva_ensemble(..., seed_by = TRUE)` / structural model ensembles), and structured sensitivity analyses (offloading heavy ensembles to remote compute in detachable `tmux` sessions when exceeding local interactive budgets).
-- Complete an independent cross-lab audit (Astra + Fable) of code, numerical outputs, and biological interpretation before drafting any policy brief or manuscript (`living-paper`) if Barry triggers one.
+### Phase 3C — `V1` hindcast competition, curated `v2.5.0` handoff & core management comparisons (`V2–V3`)
+- Execute conditional historical reconstruction (`2005–2025`, `H0–HX` hypotheses, out-of-sample CV, CKMR lock).
+- Hand the reassessed, reprex-backed [`docs/openpva-v2.5-backlog.md`](openpva-v2.5-backlog.md) to Barry and the **OpenPVA Director** where justified (`BWBrook/OpenPVA`), and run core management action comparisons across structural models and climate states (`deep` compute for heavy ensembles).
+
+### Phase 3D — `V4–V5` Value of Information, genetics/pedigree diagnostics & final cross-lab audit
+- Extend analyses to Value of Information (`EVPI`, `EVSI`), pedigree/inbreeding (`G0–G3`, `M0–M2`), and long-horizon diagnostics once simpler management comparisons are credible.
+- Complete independent cross-lab audit (`gpt-6.3-astra` + `claude-fable-5-2`) of code, outputs, and interpretation before drafting any policy brief or manuscript (`living-paper`) if Barry triggers one.
