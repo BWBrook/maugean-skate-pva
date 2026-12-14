@@ -376,6 +376,7 @@ build_seasonal_model <- function(
     phys_model = NULL,
     demand_system = c("imas_epa", "wallis_lower"),
     action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = FALSE, outage_prob = 0),
+    do_response_mode = c("logistic", "deficit_hazard"),
     acute_hypoxia_mode = c("unresolved_catastrophe", "resolved_do_extremes"),
     debug_drop_n = 0L,
     debug_drop_time = -1L,
@@ -383,6 +384,7 @@ build_seasonal_model <- function(
     name = "maugean_skate_seasonal") {
   laying_mode <- match.arg(laying_mode)
   demand_system <- match.arg(demand_system)
+  do_response_mode <- match.arg(do_response_mode)
   acute_hypoxia_mode <- match.arg(acute_hypoxia_mode)
   incubation_months <- as.integer(incubation_months)
   n_steps <- as.integer(12L * as.integer(n_years))
@@ -412,9 +414,7 @@ build_seasonal_model <- function(
     )
   }
 
-  if (is.null(schedule)) {
-    schedule <- build_life_schedule(bundle$rates_table, params = p, match_productivity = FALSE)
-  } else {
+  if (!is.null(schedule)) {
     if (!"max_age" %in% names(overrides)) p$max_age <- schedule$params$max_age
     if (!"breeding_prob_baseline" %in% names(overrides)) p$breeding_prob_baseline <- schedule$params$b
     if (!"wild_eggs_per_mature_female" %in% names(overrides)) p$wild_eggs_per_mature_female <- schedule$params$E
@@ -423,6 +423,7 @@ build_seasonal_model <- function(
   }
 
   p$max_age <- as.integer(p$max_age)
+  schedule <- .sync_schedule_with_params(bundle, schedule = schedule, p = p, overrides = overrides)
   p$b <- as.numeric(p$breeding_prob_baseline)
   p$E <- as.numeric(p$wild_eggs_per_mature_female)
   p$H <- as.numeric(p$egg_hatch_surv_benign)
@@ -470,7 +471,8 @@ build_seasonal_model <- function(
   env_proc <- if (!is.null(env_tape)) {
     make_tape_environment_process(
       env_tape, params = p, dt = 1 / 12,
-      phys_model = phys_model, demand_system = demand_system, action = action
+      phys_model = phys_model, demand_system = demand_system, action = action,
+      incubation_months = incubation_months, do_response_mode = do_response_mode
     )
   } else {
     .make_seasonal_env_process()
@@ -527,17 +529,20 @@ build_seasonal_model <- function(
       wildborn = TRUE,
       age_months = 0L
     ),
-    globals = list(
-      catastrophe_event = FALSE,
-      month_in_year = 1L,
-      season = "warm",
-      do_shallow = p$do_baseline_pre2009_pct,
-      do_mid = p$do_baseline_pre2009_pct,
-      do_deep = p$do_baseline_pre2009_pct,
-      egg_surv_month_deep = NULL,
-      egg_surv_month_shallow = NULL,
-      capsules = init_capsules,
-      n_capsules = as.integer(length(init_capsules$elapsed_months))
+    globals = c(
+      list(
+        catastrophe_event = FALSE,
+        month_in_year = 1L,
+        season = "warm",
+        do_shallow = p$do_baseline_pre2009_pct,
+        do_mid = p$do_baseline_pre2009_pct,
+        do_deep = p$do_baseline_pre2009_pct,
+        egg_surv_month_deep = NULL,
+        egg_surv_month_shallow = NULL,
+        capsules = init_capsules,
+        n_capsules = as.integer(length(init_capsules$elapsed_months))
+      ),
+      .default_do_globals()
     ),
     name = name,
     dt = 1 / 12,
@@ -586,7 +591,15 @@ build_seasonal_model <- function(
       probability = ~ ifelse(
         age >= max_age,
         0,
-        rate("p_surv")^(1 / 12) * ifelse(released_new, captive_post_release_surv_mult^(1 / 12), 1.0)
+        rate("p_surv")^(1 / 12) *
+          ifelse(released_new, captive_post_release_surv_mult^(1 / 12), 1.0) *
+          ifelse(
+            age < 4L,
+            ifelse(patch_id == "MH_TableHead", juv_surv_th,
+              ifelse(patch_id == "MH_SwanBasin", juv_surv_sb, ifelse(patch_id == "MH_WHA", juv_surv_wha, 1.0))),
+            ifelse(patch_id == "MH_TableHead", adult_surv_th,
+              ifelse(patch_id == "MH_SwanBasin", adult_surv_sb, ifelse(patch_id == "MH_WHA", adult_surv_wha, 1.0)))
+          )
       )
     ) |>
     OpenPVA::step_dispersal(

@@ -106,8 +106,8 @@ estimate_ibm_growth_rate <- function(
 }
 
 # Verify exact capsule-pool conservation across capsule_incubation_hatch & oviposition
-# events (before/died/hatched/laid/after + inter-step continuity + living birth match).
-verify_capsule_accounting <- function(result) {
+# events (before/died/hatched/laid/after + inter-step continuity + initial inventory match).
+verify_capsule_accounting <- function(result, init_n_capsules = NULL) {
   ev <- result$events
   if (is.null(ev) || !nrow(ev)) {
     stop("result$events is required for verify_capsule_accounting()", call. = FALSE)
@@ -129,11 +129,23 @@ verify_capsule_accounting <- function(result) {
     if (!length(m)) 0 else sum(m)
   }
 
+  get_init_caps <- function(r_idx) {
+    if (!is.null(init_n_capsules)) {
+      if (length(init_n_capsules) == 1L) return(as.numeric(init_n_capsules))
+      return(as.numeric(init_n_capsules[r_idx]))
+    }
+    if (!is.null(result$census) && "n_capsules" %in% names(result$census)) {
+      ic <- result$census$n_capsules[result$census$phase == "initial" & result$census$run == r_idx]
+      if (length(ic)) return(as.numeric(ic[[1L]]))
+    }
+    stop("Initial capsule inventory required for step-0 continuity check", call. = FALSE)
+  }
+
   rows <- list()
   for (r in runs) {
     ev_r <- ev_sub[ev_sub$run == r, , drop = FALSE]
     br_r <- births_ev[births_ev$run == r, , drop = FALSE]
-    prev_end <- NA_real_
+    prev_end <- get_init_caps(r)
     for (t in times) {
       b_h <- get_val(ev_r, r, t, "capsule_before_hatch")
       d_h <- get_val(ev_r, r, t, "capsule_died")
@@ -147,7 +159,7 @@ verify_capsule_accounting <- function(result) {
       res_hatch <- a_h - (b_h - d_h - h_h)
       res_handoff <- b_o - a_h
       res_ovi <- a_o - (b_o + l_o)
-      res_cont <- if (is.na(prev_end)) 0 else b_h - prev_end
+      res_cont <- b_h - prev_end
       res_birth <- h_h - pop_b
       prev_end <- a_o
 

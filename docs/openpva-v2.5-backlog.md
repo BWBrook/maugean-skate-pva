@@ -46,7 +46,7 @@ m <- OpenPVA::pva_model(
   OpenPVA::step_reproduction(
     ~ ifelse(stage == "free_swimming" & sex == "F" & mature & age == 91L, 1, 0),
     OpenPVA::litter_poisson(10), OpenPVA::offspring_sex_bernoulli(0.5),
-    newborn_fields = list(stage = "egg")
+    newborn_fields = list(stage = "egg", mature = FALSE)
   ) |>
   OpenPVA::step_remove(probability = 1, eligible = ~ stage == "free_swimming" & age > 7L, when = ~ time == 0L) |>
   OpenPVA::step_census(metrics = list(n_fs = ~ sum(stage == "free_swimming"), n_eggs = ~ sum(stage == "egg")))

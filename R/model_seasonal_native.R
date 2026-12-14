@@ -3,6 +3,9 @@
 # and age in 0..(incubation_months - 1), transitioning natively via step_age()
 # + step_assign() into stage == "free_swimming" while retaining mother_id,
 # patch_id, pedigree_F, and native OpenPVA::summarise_accounting().
+# Phase 3B.1 fixes:
+# - Preserves maturity_col, longevity_mode, juv_alloc, match_productivity when syncing schedule
+# - Wires zone x depth DO survival multipliers (both eggs & free-swimming) + hydro flow window
 
 build_seasonal_native_model <- function(
     bundle,
@@ -19,9 +22,15 @@ build_seasonal_native_model <- function(
     survey_q = 0.05,
     dam_removal_month = NA_integer_,
     env_tape = NULL,
+    phys_model = NULL,
+    demand_system = c("imas_epa", "wallis_lower"),
+    action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = FALSE, outage_prob = 0),
+    do_response_mode = c("logistic", "deficit_hazard"),
     acute_hypoxia_mode = c("unresolved_catastrophe", "resolved_do_extremes"),
     overrides = list(),
     name = "maugean_skate_seasonal_native") {
+  demand_system <- match.arg(demand_system)
+  do_response_mode <- match.arg(do_response_mode)
   acute_hypoxia_mode <- match.arg(acute_hypoxia_mode)
   incubation_months <- as.integer(incubation_months)
   n_steps <- as.integer(12L * as.integer(n_years))
@@ -48,36 +57,19 @@ build_seasonal_native_model <- function(
     )
   }
 
-  if (is.null(schedule)) {
-    schedule <- build_life_schedule(bundle$rates_table, params = p, match_productivity = FALSE)
-  } else {
+  if (!is.null(schedule)) {
     if (!"max_age" %in% names(overrides)) p$max_age <- schedule$params$max_age
     if (!"breeding_prob_baseline" %in% names(overrides)) p$breeding_prob_baseline <- schedule$params$b
     if (!"wild_eggs_per_mature_female" %in% names(overrides)) p$wild_eggs_per_mature_female <- schedule$params$E
     if (!"egg_hatch_surv_benign" %in% names(overrides)) p$egg_hatch_surv_benign <- schedule$params$H
     if (!"offspring_female_prob" %in% names(overrides)) p$offspring_female_prob <- schedule$params$female_prob
   }
+  p$max_age <- as.integer(p$max_age)
 
-  # Re-sync schedule params if overridden above
-  sched_eff <- build_life_schedule(
-    bundle$rates_table,
-    params = p,
-    max_age = p$max_age,
-    match_productivity = FALSE,
-    b = p$breeding_prob_baseline,
-    E = p$wild_eggs_per_mature_female,
-    H = p$egg_hatch_surv_benign,
-    female_prob = p$offspring_female_prob
-  )
-  # Preserve J from passed archetype if schedule was explicitly matched-productivity
-  if (!is.null(schedule) && isTRUE(schedule$params$match_productivity)) {
-    sched_eff$female$p_surv[1:4] <- schedule$female$p_surv[1:4]
-    sched_eff$male$p_surv[1:4] <- schedule$male$p_surv[1:4]
-  }
+  sched_eff <- .sync_schedule_with_params(bundle, schedule = schedule, p = p, overrides = overrides)
 
   mlt <- build_monthly_life_table(sched_eff, incubation_months = incubation_months)
   p$max_age_months_total <- as.integer(mlt$n_tot - 1L)
-  p$max_age <- as.integer(p$max_age)
 
   p$dispersal_matrix_month <- build_gravity_dispersal(
     shares = c(
@@ -113,19 +105,41 @@ build_seasonal_native_model <- function(
       ifelse(catastrophe_event, (1 - catastrophe_adult_mort)^catastrophe_egg_mort_mult, 1.0)
   }
 
+  do_mult_expr <- quote(
+    ifelse(
+      stage == "egg",
+      ifelse(
+        depth_stratum == ">15m",
+        ifelse(patch_id == "MH_TableHead", egg_surv_deep_th,
+          ifelse(patch_id == "MH_SwanBasin", egg_surv_deep_sb, ifelse(patch_id == "MH_WHA", egg_surv_deep_wha, 1.0))),
+        ifelse(patch_id == "MH_TableHead", egg_surv_shal_th,
+          ifelse(patch_id == "MH_SwanBasin", egg_surv_shal_sb, ifelse(patch_id == "MH_WHA", egg_surv_shal_wha, 1.0)))
+      ),
+      ifelse(
+        (age - incubation_months) < 48L,
+        ifelse(patch_id == "MH_TableHead", juv_surv_th,
+          ifelse(patch_id == "MH_SwanBasin", juv_surv_sb, ifelse(patch_id == "MH_WHA", juv_surv_wha, 1.0))),
+        ifelse(patch_id == "MH_TableHead", adult_surv_th,
+          ifelse(patch_id == "MH_SwanBasin", adult_surv_sb, ifelse(patch_id == "MH_WHA", adult_surv_wha, 1.0)))
+      )
+    )
+  )
+
   surv_prob_formula <- if (isTRUE(pedigree)) {
-    ~ pmin(1, pmax(
-      0,
+    stats::as.formula(call("~", call("pmin", 1, call("pmax", 0, substitute(
       rate("p_surv_month") *
         ifelse(released_new, captive_post_release_surv_mult^(1 / 12), 1.0) *
-        inbreeding_multiplier(pedigree_F, inbreeding_lethal_equivalents / 12)
-    ))
+        inbreeding_multiplier(pedigree_F, inbreeding_lethal_equivalents / 12) *
+        DO_MULT,
+      list(DO_MULT = do_mult_expr)
+    )))))
   } else {
-    ~ pmin(1, pmax(
-      0,
+    stats::as.formula(call("~", call("pmin", 1, call("pmax", 0, substitute(
       rate("p_surv_month") *
-        ifelse(released_new, captive_post_release_surv_mult^(1 / 12), 1.0)
-    ))
+        ifelse(released_new, captive_post_release_surv_mult^(1 / 12), 1.0) *
+        DO_MULT,
+      list(DO_MULT = do_mult_expr)
+    )))))
   }
 
   mod <- OpenPVA::pva_model(
@@ -141,7 +155,19 @@ build_seasonal_native_model <- function(
       released_new = FALSE,
       wildborn = TRUE
     ),
-    globals = list(catastrophe_event = FALSE),
+    globals = c(
+      list(
+        catastrophe_event = FALSE,
+        month_in_year = 1L,
+        season = "warm",
+        do_shallow = p$do_baseline_pre2009_pct,
+        do_mid = p$do_baseline_pre2009_pct,
+        do_deep = p$do_baseline_pre2009_pct,
+        egg_surv_month_deep = NULL,
+        egg_surv_month_shallow = NULL
+      ),
+      .default_do_globals()
+    ),
     name = name,
     dt = 1 / 12,
     pedigree = isTRUE(pedigree),
@@ -151,7 +177,16 @@ build_seasonal_native_model <- function(
   if (!is.null(env_tape)) {
     mod <- mod |>
       OpenPVA::step_process(
-        make_tape_environment_process(env_tape, params = p, dt = 1 / 12),
+        make_tape_environment_process(
+          env_tape,
+          params = p,
+          dt = 1 / 12,
+          phys_model = phys_model,
+          demand_system = demand_system,
+          action = action,
+          incubation_months = incubation_months,
+          do_response_mode = do_response_mode
+        ),
         uses = character()
       )
     if (isTRUE(p$enable_catastrophe)) {

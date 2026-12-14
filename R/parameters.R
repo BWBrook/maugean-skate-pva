@@ -252,6 +252,43 @@ build_life_schedule <- function(
   )
 }
 
+# Re-resolve or preserve a caller-supplied schedule against effective parameter list `p`,
+# never dropping maturity_col, longevity_mode, or matched-productivity J unintentionally.
+.sync_schedule_with_params <- function(bundle, schedule = NULL, p, overrides = list()) {
+  if (is.null(schedule)) {
+    return(build_life_schedule(bundle$rates_table, params = p, match_productivity = FALSE))
+  }
+  # Only max_age alters the age-indexed rate table rows; b/E/H/female_prob flow through model$params
+  needs_rebuild <- (as.integer(p$max_age) != as.integer(schedule$params$max_age))
+  if (!needs_rebuild) {
+    return(schedule)
+  }
+  sched_new <- build_life_schedule(
+    bundle$rates_table,
+    params = p,
+    max_age = as.integer(p$max_age),
+    longevity_mode = schedule$params$longevity_mode %||% "cap_only",
+    archetype = "none",
+    match_productivity = FALSE,
+    juv_alloc = schedule$params$juv_alloc %||% "reference",
+    b = as.numeric(p$breeding_prob_baseline),
+    E = as.numeric(p$wild_eggs_per_mature_female),
+    H = as.numeric(p$egg_hatch_surv_benign),
+    female_prob = as.numeric(p$offspring_female_prob),
+    maturity_col = schedule$params$maturity_col %||% "p_mature"
+  )
+  if (isTRUE(schedule$params$match_productivity)) {
+    len_j <- min(4L, nrow(sched_new$female), nrow(schedule$female))
+    sched_new$female$p_surv[seq_len(len_j)] <- schedule$female$p_surv[seq_len(len_j)]
+    sched_new$male$p_surv[seq_len(len_j)] <- schedule$male$p_surv[seq_len(len_j)]
+    sched_new$rates <- rbind(sched_new$female, sched_new$male)
+    rownames(sched_new$rates) <- NULL
+    sched_new$params$J <- prod(sched_new$female$p_surv[1:4])
+    sched_new$params$match_productivity <- TRUE
+  }
+  sched_new
+}
+
 # Build exact monthly OpenPVA rate table + life_table_metrics vectors for both
 # tau = 0 (no separate egg class) and tau > 0 (egg classes 0..(tau-1), free-swimming tau..).
 build_monthly_life_table <- function(schedule, incubation_months = 7L) {
@@ -415,6 +452,18 @@ stage_catastrophe_mortality <- function(p_adult_excess, k_stage) {
   patch_names[grid_idx]
 }
 
+.assign_binary_shares <- function(n, prob_first, labels = c(">15m", "0-15m")) {
+  .assign_spatial_shares(n, stats::setNames(c(prob_first, 1 - prob_first), labels))
+}
+
+.assign_stratified_binary <- function(counts, prob_first, labels = c(">15m", "0-15m")) {
+  unlist(lapply(counts, function(k) .assign_binary_shares(as.integer(k), prob_first, labels)))
+}
+
+.assign_stratified_spatial <- function(counts, shares) {
+  unlist(lapply(counts, function(k) .assign_spatial_shares(as.integer(k), shares)))
+}
+
 .stratified_maturation <- function(counts, age_for_class, p_mature) {
   unlist(lapply(seq_along(counts), function(i) {
     k <- counts[[i]]
@@ -518,13 +567,16 @@ build_seasonal_initial_state <- function(
         e_ages <- as.integer(c(rep(seq.int(0L, tau - 1L), ef_cnt),
                                rep(seq.int(0L, tau - 1L), em_cnt)))
         e_sex <- c(rep("F", n_ef), rep("M", n_em))
-        e_depth <- ifelse((seq_len(n_e) / n_e) <= deep_share, ">15m", "0-15m")
+        # Stratified within every (sex, age) cell to avoid sex-depth or age-depth confounding
+        cell_counts <- c(ef_cnt, em_cnt)
+        e_depth <- .assign_stratified_binary(cell_counts, deep_share, labels = c(">15m", "0-15m"))
+        e_patch <- .assign_stratified_spatial(cell_counts, shares)
         all_age <- c(e_ages, as.integer(am_vec + tau))
         all_sex <- c(e_sex, c(rep("F", n_f), rep("M", n_m)))
         all_stage <- c(rep("egg", n_e), rep("free_swimming", n0))
         all_depth <- c(e_depth, rep("free_swimming", n0))
         all_mature <- c(rep(FALSE, n_e), mature_vec)
-        all_patch <- c(.assign_spatial_shares(n_e, shares), .assign_spatial_shares(n0, shares))
+        all_patch <- c(e_patch, .assign_spatial_shares(n0, shares))
         pop_native <- OpenPVA::pva_population(
           sex = all_sex,
           age = all_age,
@@ -570,10 +622,10 @@ build_seasonal_initial_state <- function(
     n_c <- sum(cap_cnt)
     if (n_c > 0L) {
       c_el <- rep(seq.int(0L, tau - 1L), cap_cnt)
-      depth_vec <- ifelse((seq_len(n_c) / n_c) <= deep_share, ">15m", "0-15m")
+      depth_vec <- .assign_stratified_binary(cap_cnt, deep_share, labels = c(">15m", "0-15m"))
       caps <- list(
         dam_id = rep(1L, n_c),
-        patch_id = .assign_spatial_shares(n_c, shares),
+        patch_id = .assign_stratified_spatial(cap_cnt, shares),
         depth_stratum = depth_vec,
         elapsed_months = as.integer(c_el),
         lay_time = as.integer(-c_el)

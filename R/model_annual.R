@@ -1,7 +1,9 @@
 # Annual post-breeding (dt = 1 yr, 1 Nov boundary) Maugean skate PVA blueprint
 # built on OpenPVA v2.4.0's native pva_model() + step_*() authoring layer.
-# V0.1 fix: resolves all overrides/explicit args BEFORE constructing schedule,
-# dispersal matrix, or initial population, with zero silent J compensation.
+# Phase 3B.1 fixes:
+# - Rebuilds supplied schedule when overrides change max_age (preserving maturity_col/longevity_mode) & guards age >= max_age
+# - Propagates bundle$params$captive_release_annual_n & captive_release_age dynamically unless explicitly overridden
+# - Wires zone-specific free-swimming & incubation-scaled egg DO survival multipliers + hydro flow window
 
 build_annual_model <- function(
     bundle,
@@ -17,13 +19,20 @@ build_annual_model <- function(
     do_env_sd_active = 0.0,
     catastrophe_annual_prob = NULL,
     catastrophe_adult_mort = NULL,
-    captive_release_annual_n = 0L,
+    captive_release_annual_n = NULL,
+    captive_release_age = NULL,
     release_n_years = 5L,
     survey_q = 0.05,
     env_tape = NULL,
+    phys_model = NULL,
+    demand_system = c("imas_epa", "wallis_lower"),
+    action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = FALSE, outage_prob = 0),
+    do_response_mode = c("logistic", "deficit_hazard"),
     acute_hypoxia_mode = c("unresolved_catastrophe", "resolved_do_extremes"),
     overrides = list(),
     name = "maugean_skate_annual") {
+  demand_system <- match.arg(demand_system)
+  do_response_mode <- match.arg(do_response_mode)
   acute_hypoxia_mode <- match.arg(acute_hypoxia_mode)
 
   explicit <- list(
@@ -34,16 +43,14 @@ build_annual_model <- function(
     do_env_sd_active = as.numeric(do_env_sd_active),
     catastrophe_annual_prob = if (!is.null(catastrophe_annual_prob)) as.numeric(catastrophe_annual_prob) else NULL,
     catastrophe_adult_mort = if (!is.null(catastrophe_adult_mort)) as.numeric(catastrophe_adult_mort) else NULL,
-    captive_release_annual_n = as.integer(captive_release_annual_n),
+    captive_release_annual_n = if (!is.null(captive_release_annual_n)) as.integer(captive_release_annual_n) else NULL,
+    captive_release_age = if (!is.null(captive_release_age)) as.integer(captive_release_age) else NULL,
     release_n_years = as.integer(release_n_years),
     survey_q = as.numeric(survey_q)
   )
 
-  # Separate model-builder overrides from compile_scenario overrides only in the sense
-  # that all overrides passed here take effect BEFORE building derived objects.
   p <- resolve_param_list(bundle, overrides = overrides, explicit = explicit)
 
-  # Guard against double-counting resolved DO extremes + unresolved catastrophes
   if (isTRUE(p$enable_catastrophe) && acute_hypoxia_mode == "resolved_do_extremes" &&
       isTRUE(p$catastrophe_annual_prob > 0)) {
     stop(
@@ -53,19 +60,19 @@ build_annual_model <- function(
     )
   }
 
-  # If caller passed an explicit schedule (e.g. matched-C archetype), respect its
-  # rates & defaults EXCEPT for any primitive explicitly overridden in overrides/explicit.
-  if (is.null(schedule)) {
-    schedule <- build_life_schedule(bundle$rates_table, params = p, match_productivity = FALSE)
-  } else {
+  if (!is.null(schedule)) {
     if (!"max_age" %in% names(overrides)) p$max_age <- schedule$params$max_age
     if (!"breeding_prob_baseline" %in% names(overrides)) p$breeding_prob_baseline <- schedule$params$b
     if (!"wild_eggs_per_mature_female" %in% names(overrides)) p$wild_eggs_per_mature_female <- schedule$params$E
     if (!"egg_hatch_surv_benign" %in% names(overrides)) p$egg_hatch_surv_benign <- schedule$params$H
     if (!"offspring_female_prob" %in% names(overrides)) p$offspring_female_prob <- schedule$params$female_prob
   }
-
   p$max_age <- as.integer(p$max_age)
+  p$captive_release_annual_n <- as.integer(p$captive_release_annual_n)
+  p$captive_release_age <- as.integer(p$captive_release_age)
+
+  schedule <- .sync_schedule_with_params(bundle, schedule = schedule, p = p, overrides = overrides)
+
   p$dispersal_matrix <- build_gravity_dispersal(
     shares = c(
       MH_TableHead = p$init_share_tablehead,
@@ -93,14 +100,37 @@ build_annual_model <- function(
   surv_prob_formula <- if (isTRUE(pedigree)) {
     ~ pmin(1, pmax(
       0,
-      rate("p_surv") *
-        ifelse(released_new, captive_post_release_surv_mult, 1.0) *
-        inbreeding_multiplier(pedigree_F, inbreeding_lethal_equivalents)
+      ifelse(
+        age >= max_age,
+        0,
+        rate("p_surv") *
+          ifelse(released_new, captive_post_release_surv_mult, 1.0) *
+          inbreeding_multiplier(pedigree_F, inbreeding_lethal_equivalents) *
+          ifelse(
+            age < 4L,
+            ifelse(patch_id == "MH_TableHead", juv_surv_th,
+              ifelse(patch_id == "MH_SwanBasin", juv_surv_sb, ifelse(patch_id == "MH_WHA", juv_surv_wha, 1.0))),
+            ifelse(patch_id == "MH_TableHead", adult_surv_th,
+              ifelse(patch_id == "MH_SwanBasin", adult_surv_sb, ifelse(patch_id == "MH_WHA", adult_surv_wha, 1.0)))
+          )
+      )
     ))
   } else {
     ~ pmin(1, pmax(
       0,
-      rate("p_surv") * ifelse(released_new, captive_post_release_surv_mult, 1.0)
+      ifelse(
+        age >= max_age,
+        0,
+        rate("p_surv") *
+          ifelse(released_new, captive_post_release_surv_mult, 1.0) *
+          ifelse(
+            age < 4L,
+            ifelse(patch_id == "MH_TableHead", juv_surv_th,
+              ifelse(patch_id == "MH_SwanBasin", juv_surv_sb, ifelse(patch_id == "MH_WHA", juv_surv_wha, 1.0))),
+            ifelse(patch_id == "MH_TableHead", adult_surv_th,
+              ifelse(patch_id == "MH_SwanBasin", adult_surv_sb, ifelse(patch_id == "MH_WHA", adult_surv_wha, 1.0)))
+          )
+      )
     ))
   }
 
@@ -116,7 +146,19 @@ build_annual_model <- function(
       wildborn = TRUE,
       age_months = 0L
     ),
-    globals = list(catastrophe_event = FALSE),
+    globals = c(
+      list(
+        catastrophe_event = FALSE,
+        month_in_year = 1L,
+        season = "annual",
+        do_shallow = p$do_baseline_pre2009_pct,
+        do_mid = p$do_baseline_pre2009_pct,
+        do_deep = p$do_baseline_pre2009_pct,
+        egg_surv_month_deep = NULL,
+        egg_surv_month_shallow = NULL
+      ),
+      .default_do_globals()
+    ),
     name = name,
     dt = 1.0,
     pedigree = isTRUE(pedigree),
@@ -126,7 +168,16 @@ build_annual_model <- function(
   if (!is.null(env_tape)) {
     mod <- mod |>
       OpenPVA::step_process(
-        make_tape_environment_process(env_tape, params = p, dt = 1.0),
+        make_tape_environment_process(
+          env_tape,
+          params = p,
+          dt = 1.0,
+          phys_model = phys_model,
+          demand_system = demand_system,
+          action = action,
+          incubation_months = as.integer(round(p$egg_incubation_months)),
+          do_response_mode = do_response_mode
+        ),
         uses = character()
       )
     if (isTRUE(p$enable_catastrophe)) {
@@ -199,7 +250,13 @@ build_annual_model <- function(
       breeding_probability = ~ ifelse(sex == "F" & mature, breeding_prob_baseline, 0),
       litter_size = OpenPVA::litter_poisson(
         ~ wild_eggs_per_mature_female * egg_hatch_surv_benign *
-          ifelse(catastrophe_event, (1 - catastrophe_adult_mort)^catastrophe_egg_mort_mult, 1.0)
+          ifelse(catastrophe_event, (1 - catastrophe_adult_mort)^catastrophe_egg_mort_mult, 1.0) *
+          (
+            egg_depth_deep_share * ifelse(patch_id == "MH_TableHead", egg_surv_deep_th,
+              ifelse(patch_id == "MH_SwanBasin", egg_surv_deep_sb, ifelse(patch_id == "MH_WHA", egg_surv_deep_wha, 1.0))) +
+            (1 - egg_depth_deep_share) * ifelse(patch_id == "MH_TableHead", egg_surv_shal_th,
+              ifelse(patch_id == "MH_SwanBasin", egg_surv_shal_sb, ifelse(patch_id == "MH_WHA", egg_surv_shal_wha, 1.0)))
+          )
       ),
       offspring_sex = OpenPVA::offspring_sex_bernoulli(~offspring_female_prob),
       inherit = "patch_id",
@@ -216,8 +273,8 @@ build_annual_model <- function(
       count = ~captive_release_annual_n,
       fields = list(
         sex = c("F", "M"),
-        age = 1L,
-        age_months = 12L,
+        age = ~as.integer(captive_release_age),
+        age_months = ~as.integer(captive_release_age * 12L),
         patch_id = "MH_TableHead",
         mature = FALSE,
         released_new = TRUE,
@@ -246,7 +303,9 @@ build_annual_model <- function(
         n_mature_f = ~ sum(sex == "F" & mature),
         n_wildborn_mature = ~ sum(wildborn & mature),
         n_age0 = ~ sum(age == 0L),
+        n_age2 = ~ sum(age == 2L),
         n_age4_f = ~ sum(sex == "F" & age == 4L),
+        n_max_age_obs = ~ ifelse(N > 0L, max(age), -1L),
         n_tablehead = ~ sum(patch_id == "MH_TableHead"),
         n_swanbasin = ~ sum(patch_id == "MH_SwanBasin"),
         n_wha = ~ sum(patch_id == "MH_WHA"),

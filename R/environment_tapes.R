@@ -1,5 +1,9 @@
 # Shared pre-generated exogenous environmental & catastrophe CRN tapes
 # cleanly decoupling climate/hydrology/catastrophe draws from demographic RNG.
+# Phase 3B.1:
+# - Replicate-indexed & step-prefix-preserving RNG streams (expanding n_runs or n_steps keeps prefixes bit-identical)
+# - Independent wind/stratification halocline anomalies so river_flow < 200 and halocline <= 6 bind non-redundantly
+# - End-to-end hydro flow-window transformation and time-scaled zone x depth DO survival multipliers
 
 .with_isolated_rng <- function(seed, expr) {
   had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
@@ -17,21 +21,6 @@
   force(expr)
 }
 
-.ar1_matrix <- function(n_runs, n_steps, phi_step, sd_step) {
-  innov_sd <- sd_step * sqrt(max(0, 1 - phi_step^2))
-  mat <- matrix(0, nrow = n_runs, ncol = n_steps)
-  if (n_runs == 0L || n_steps == 0L) return(mat)
-  cur <- stats::rnorm(n_runs, mean = 0, sd = sd_step)
-  mat[, 1L] <- cur
-  if (n_steps > 1L) {
-    for (t in 2:n_steps) {
-      cur <- phi_step * cur + stats::rnorm(n_runs, mean = 0, sd = innov_sd)
-      mat[, t] <- cur
-    }
-  }
-  mat
-}
-
 generate_exogenous_tapes <- function(
     n_runs,
     n_steps,
@@ -44,58 +33,91 @@ generate_exogenous_tapes <- function(
   n_steps <- as.integer(n_steps)
   dt <- as.numeric(dt)
 
-  .with_isolated_rng(seed, {
-    phi_dt <- params$do_ar1_phi^dt
-    z_basin <- .ar1_matrix(n_runs, n_steps, phi_dt, sd_step = 1.0)
-    z_inflow <- .ar1_matrix(n_runs, n_steps, phi_dt, sd_step = 1.0)
-    u_cat <- matrix(stats::runif(n_runs * n_steps), nrow = n_runs, ncol = n_steps)
-    u_out <- matrix(stats::runif(n_runs * n_steps), nrow = n_runs, ncol = n_steps)
+  phi_dt <- params$do_ar1_phi^dt
+  innov_sd <- sqrt(max(0, 1 - phi_dt^2))
+  q_mean <- params$river_flow_mean_m3s
+  if (climate_regime == "adverse_wet") {
+    q_mean <- q_mean * 1.25
+  }
+  trend_rate <- params$warming_trend_c_per_decade / 10.0
 
-    # Seasonal + stochastic Gordon/King river flow (m3/s) & halocline (m)
-    q_mean <- params$river_flow_mean_m3s
-    if (climate_regime == "adverse_wet") {
-      q_mean <- q_mean * 1.25
-    }
-    step_idx <- seq.int(0L, n_steps - 1L)
-    if (dt < 1) {
-      mo <- (step_idx %% 12L) + 1L
-      # Austral wet-winter / drier-summer seasonality around Nov=1
-      seas_flow <- ifelse(mo >= 5L & mo <= 10L, 1.15, 0.85)
-      seas_temp <- ifelse(mo <= 6L, 1.5, -1.5)
-    } else {
-      seas_flow <- rep(1.0, n_steps)
-      seas_temp <- rep(0.0, n_steps)
-    }
+  step_idx <- seq.int(0L, n_steps - 1L)
+  if (dt < 1) {
+    mo <- (step_idx %% 12L) + 1L
+    seas_flow <- ifelse(mo >= 5L & mo <= 10L, 1.15, 0.85)
+    seas_temp <- ifelse(mo <= 6L, 1.5, -1.5)
+  } else {
+    seas_flow <- rep(1.0, n_steps)
+    seas_temp <- rep(0.0, n_steps)
+  }
 
-    flow_mat <- matrix(0, nrow = n_runs, ncol = n_steps)
-    halo_mat <- matrix(0, nrow = n_runs, ncol = n_steps)
-    temp_mat <- matrix(0, nrow = n_runs, ncol = n_steps)
-    trend_rate <- params$warming_trend_c_per_decade / 10.0
+  z_basin <- matrix(0, nrow = n_runs, ncol = n_steps)
+  z_inflow <- matrix(0, nrow = n_runs, ncol = n_steps)
+  z_halo <- matrix(0, nrow = n_runs, ncol = n_steps)
+  u_cat <- matrix(0, nrow = n_runs, ncol = n_steps)
+  u_out <- matrix(0, nrow = n_runs, ncol = n_steps)
+  flow_mat <- matrix(0, nrow = n_runs, ncol = n_steps)
+  halo_mat <- matrix(0, nrow = n_runs, ncol = n_steps)
+  temp_mat <- matrix(0, nrow = n_runs, ncol = n_steps)
 
-    for (j in seq_len(n_steps)) {
-      yr <- step_idx[j] * dt
-      flow_j <- pmax(80, q_mean * seas_flow[j] * exp(0.28 * z_inflow[, j]))
-      flow_mat[, j] <- flow_j
-      # Deeper halocline under higher freshwater inflow (>6 m blocks recharge when >200 m3/s)
-      halo_mat[, j] <- pmax(2.5, pmin(11.0, 5.2 + 0.012 * (flow_j - 200)))
-      temp_mat[, j] <- 15.0 + seas_temp[j] + trend_rate * yr + 0.35 * z_basin[, j]
-    }
+  # Replicate-indexed and step-sequential draws preserve prefixes under n_runs or n_steps expansion
+  for (r in seq_len(n_runs)) {
+    seed_r <- as.integer(((as.numeric(seed) + 100003 * r) %% 2147483646) + 1)
+    .with_isolated_rng(seed_r, {
+      cur_b <- 0
+      cur_i <- 0
+      for (j in seq_len(n_steps)) {
+        if (j == 1L) {
+          cur_b <- stats::rnorm(1L, 0, 1)
+          cur_i <- stats::rnorm(1L, 0, 1)
+        } else {
+          cur_b <- phi_dt * cur_b + stats::rnorm(1L, 0, innov_sd)
+          cur_i <- phi_dt * cur_i + stats::rnorm(1L, 0, innov_sd)
+        }
+        zh <- stats::rnorm(1L, 0, 1)
+        uc <- stats::runif(1L)
+        uo <- stats::runif(1L)
 
-    list(
-      n_runs = n_runs,
-      n_steps = n_steps,
-      dt = dt,
-      seed = as.integer(seed),
-      climate_regime = climate_regime,
-      z_basin = z_basin,
-      z_inflow = z_inflow,
-      u_catastrophe = u_cat,
-      u_outage = u_out,
-      river_flow_m3s = flow_mat,
-      halocline_m = halo_mat,
-      temp_c = temp_mat
-    )
-  })
+        z_basin[r, j] <- cur_b
+        z_inflow[r, j] <- cur_i
+        z_halo[r, j] <- zh
+        u_cat[r, j] <- uc
+        u_out[r, j] <- uo
+
+        flow_j <- max(80.0, q_mean * seas_flow[j] * exp(0.28 * cur_i))
+        flow_mat[r, j] <- flow_j
+        # Non-redundant halocline combining discharge + independent wind/mixing stratification shock
+        halo_mat[r, j] <- max(2.5, min(11.0, 5.8 + 0.012 * (flow_j - 200.0) + 1.10 * zh))
+        yr <- step_idx[j] * dt
+        temp_mat[r, j] <- 15.0 + seas_temp[j] + trend_rate * yr + 0.35 * cur_b
+      }
+    })
+  }
+
+  list(
+    n_runs = n_runs,
+    n_steps = n_steps,
+    dt = dt,
+    seed = as.integer(seed),
+    climate_regime = climate_regime,
+    z_basin = z_basin,
+    z_inflow = z_inflow,
+    z_halo = z_halo,
+    u_catastrophe = u_cat,
+    u_outage = u_out,
+    river_flow_m3s = flow_mat,
+    halocline_m = halo_mat,
+    temp_c = temp_mat
+  )
+}
+
+.default_do_globals <- function() {
+  list(
+    egg_surv_deep_th = 1.0, egg_surv_deep_sb = 1.0, egg_surv_deep_wha = 1.0,
+    egg_surv_shal_th = 1.0, egg_surv_shal_sb = 1.0, egg_surv_shal_wha = 1.0,
+    juv_surv_th = 1.0, juv_surv_sb = 1.0, juv_surv_wha = 1.0,
+    adult_surv_th = 1.0, adult_surv_sb = 1.0, adult_surv_wha = 1.0
+  )
 }
 
 make_tape_environment_process <- function(
@@ -104,12 +126,39 @@ make_tape_environment_process <- function(
     dt = 1,
     phys_model = NULL,
     demand_system = c("imas_epa", "wallis_lower"),
-    action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = FALSE, outage_prob = 0)) {
+    action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = FALSE, outage_prob = 0),
+    incubation_months = 7L,
+    do_response_mode = c("logistic", "deficit_hazard")) {
   demand_system <- match.arg(demand_system)
+  do_response_mode <- match.arg(do_response_mode)
+
+  # Apply hydro flow-window management directly onto a local tape copy so it propagates into O4 physics
+  tape_eff <- tape
+  if (isTRUE(action$hydro_flow_window) && dt < 1 && !is.null(tape$river_flow_m3s)) {
+    q_orig <- tape$river_flow_m3s
+    q_new <- q_orig
+    h_new <- tape$halocline_m
+    for (r in seq_len(nrow(q_orig))) {
+      q_r <- apply_hydro_flow_window(q_orig[r, ], dt = dt, flow_window = TRUE)
+      q_new[r, ] <- q_r
+      if (!is.null(tape$z_halo)) {
+        h_new[r, ] <- pmax(2.5, pmin(11.0, 5.8 + 0.012 * (q_r - 200.0) + 1.10 * tape$z_halo[r, ]))
+      } else {
+        h_new[r, ] <- pmax(2.5, pmin(11.0, tape$halocline_m[r, ] + 0.012 * (q_r - q_orig[r, ])))
+      }
+    }
+    tape_eff$river_flow_m3s <- q_new
+    tape_eff$halocline_m <- h_new
+  }
+
   writes <- c(
     "globals.month_in_year", "globals.season",
     "globals.do_shallow", "globals.do_mid", "globals.do_deep",
-    "globals.egg_surv_month_deep", "globals.egg_surv_month_shallow"
+    "globals.egg_surv_month_deep", "globals.egg_surv_month_shallow",
+    "globals.egg_surv_deep_th", "globals.egg_surv_deep_sb", "globals.egg_surv_deep_wha",
+    "globals.egg_surv_shal_th", "globals.egg_surv_shal_sb", "globals.egg_surv_shal_wha",
+    "globals.juv_surv_th", "globals.juv_surv_sb", "globals.juv_surv_wha",
+    "globals.adult_surv_th", "globals.adult_surv_sb", "globals.adult_surv_wha"
   )
   if (!is.null(phys_model)) {
     writes <- c(writes, "globals.phys_state", "globals.phys_ledger", "globals.do_matrix")
@@ -146,12 +195,24 @@ make_tape_environment_process <- function(
         state$globals$do_deep <- do_b
         state$globals$egg_surv_month_deep <- NULL
         state$globals$egg_surv_month_shallow <- NULL
+        state$globals$egg_surv_deep_th <- 1.0
+        state$globals$egg_surv_deep_sb <- 1.0
+        state$globals$egg_surv_deep_wha <- 1.0
+        state$globals$egg_surv_shal_th <- 1.0
+        state$globals$egg_surv_shal_sb <- 1.0
+        state$globals$egg_surv_shal_wha <- 1.0
+        state$globals$juv_surv_th <- 1.0
+        state$globals$juv_surv_sb <- 1.0
+        state$globals$juv_surv_wha <- 1.0
+        state$globals$adult_surv_th <- 1.0
+        state$globals$adult_surv_sb <- 1.0
+        state$globals$adult_surv_wha <- 1.0
         return(OpenPVA::pva_result(state))
       }
 
       prev_phys <- state$globals$phys_state
       if (is.null(prev_phys)) {
-        prev_phys <- list(sed_load_frac = 1.0, flow_carry_m3s = 0.0)
+        prev_phys <- list(sed_load_frac = 1.0, flow_carry_m3s = 0.0, o2_mid_t = NULL, o2_deep_t = NULL)
       }
 
       out <- simulate_harbour_oxygen(
@@ -169,16 +230,39 @@ make_tape_environment_process <- function(
       state$globals$do_shallow <- mean(out$do_mat[, "0-5m"])
       state$globals$do_mid <- mean(out$do_mat[, "5-15m"])
       state$globals$do_deep <- mean(out$do_mat[, ">15m"])
-      state$globals$egg_surv_month_deep <- NULL
-      state$globals$egg_surv_month_shallow <- NULL
+
+      mults <- compute_do_survival_multipliers(
+        do_mat = out$do_mat,
+        temp_c = tape_step$temp_c,
+        params = p_run$params,
+        dt = p_run$dt,
+        incubation_months = p_run$incubation_months,
+        do_response_mode = p_run$do_response_mode
+      )
+      state$globals$egg_surv_month_deep <- mults$egg_deep
+      state$globals$egg_surv_month_shallow <- mults$egg_shallow
+      state$globals$egg_surv_deep_th <- unname(mults$egg_deep[["MH_TableHead"]])
+      state$globals$egg_surv_deep_sb <- unname(mults$egg_deep[["MH_SwanBasin"]])
+      state$globals$egg_surv_deep_wha <- unname(mults$egg_deep[["MH_WHA"]])
+      state$globals$egg_surv_shal_th <- unname(mults$egg_shallow[["MH_TableHead"]])
+      state$globals$egg_surv_shal_sb <- unname(mults$egg_shallow[["MH_SwanBasin"]])
+      state$globals$egg_surv_shal_wha <- unname(mults$egg_shallow[["MH_WHA"]])
+      state$globals$juv_surv_th <- unname(mults$juv[["MH_TableHead"]])
+      state$globals$juv_surv_sb <- unname(mults$juv[["MH_SwanBasin"]])
+      state$globals$juv_surv_wha <- unname(mults$juv[["MH_WHA"]])
+      state$globals$adult_surv_th <- unname(mults$adult[["MH_TableHead"]])
+      state$globals$adult_surv_sb <- unname(mults$adult[["MH_SwanBasin"]])
+      state$globals$adult_surv_wha <- unname(mults$adult[["MH_WHA"]])
+
       OpenPVA::pva_result(state)
     },
     params = list(
-      tape = tape, params = params, dt = dt,
-      phys_model = phys_model, demand_system = demand_system, action = action
+      tape = tape_eff, params = params, dt = dt,
+      phys_model = phys_model, demand_system = demand_system, action = action,
+      incubation_months = incubation_months, do_response_mode = do_response_mode
     ),
     writes = writes,
-    description = "Replay decoupled exogenous environmental/hydrology CRN tape and optional O1-O4 physics.",
+    description = "Replay decoupled exogenous environmental/hydrology CRN tape, optional O1-O4 physics, and coupled DO survival multipliers.",
     role = "environment"
   )
 }

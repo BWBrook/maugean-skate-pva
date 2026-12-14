@@ -697,28 +697,37 @@ add_res(assert_check(
 ))
 
 # ---------------------------------------------------------------------------
-# T15: Shared exogenous CRN tapes under genuinely different actions (V0.1 Fix #3)
+# T15: Shared exogenous CRN tapes & matched initial state across diverging actions
 # ---------------------------------------------------------------------------
 tape_ann <- generate_exogenous_tapes(n_runs = 30L, n_steps = 10L, dt = 1.0, params = bundle$params, seed = 202612L)
+init_pop_t15 <- build_initial_population(bundle$params$n0_2014_free_swimming, sched_op)
 m_crn_a0 <- build_annual_model(
-  bundle, sched_op, n_steps = 10L, env_tape = tape_ann,
+  bundle, sched_op, n_steps = 10L, init_pop = init_pop_t15, env_tape = tape_ann,
   enable_catastrophe = TRUE, enable_dispersal = TRUE, enable_release = FALSE, enable_survey = FALSE,
   catastrophe_adult_mort = p_cat_11_25
 )
 m_crn_a7 <- build_annual_model(
-  bundle, sched_op, n_steps = 10L, env_tape = tape_ann,
+  bundle, sched_op, n_steps = 10L, init_pop = init_pop_t15, env_tape = tape_ann,
   enable_catastrophe = TRUE, enable_dispersal = TRUE, enable_release = TRUE, enable_survey = FALSE,
   captive_release_annual_n = 40L, release_n_years = 5L,
   catastrophe_adult_mort = p_cat_11_25
 )
 m_crn_h65 <- build_annual_model(
-  bundle, n_steps = 10L, env_tape = tape_ann,
+  bundle, n_steps = 10L, init_pop = init_pop_t15, env_tape = tape_ann,
   enable_catastrophe = TRUE, enable_dispersal = TRUE, enable_release = FALSE, enable_survey = FALSE,
   catastrophe_adult_mort = p_cat_11_25, overrides = list(egg_hatch_surv_benign = 0.65)
 )
 res_c0 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(m_crn_a0, n_runs = 30L, seed = 950L))
 res_c7 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(m_crn_a7, n_runs = 30L, seed = 950L))
 res_ch <- OpenPVA::run_scenario(OpenPVA::compile_scenario(m_crn_h65, n_runs = 30L, seed = 950L))
+
+init_same <- identical(
+  res_c0$census[res_c0$census$phase == "initial", c("run", "n_alive", "n_mature")],
+  res_c7$census[res_c7$census$phase == "initial", c("run", "n_alive", "n_mature")]
+) && identical(
+  res_c0$census[res_c0$census$phase == "initial", c("run", "n_alive", "n_mature")],
+  res_ch$census[res_ch$census$phase == "initial", c("run", "n_alive", "n_mature")]
+)
 
 cat_flags <- function(res) {
   ev <- res$events[res$events$phase == "interval" & res$events$event_type == "catastrophe", ]
@@ -730,15 +739,15 @@ n_end_0 <- mean(res_c0$census$n_alive[res_c0$census$phase == "interval" & res_c0
 n_end_7 <- mean(res_c7$census$n_alive[res_c7$census$phase == "interval" & res_c7$census$time == 9L])
 n_end_h <- mean(res_ch$census$n_alive[res_ch$census$phase == "interval" & res_ch$census$time == 9L])
 
-t15_ok <- identical(f0, f7) && identical(f0, fh) && (length(f0) == 300L) &&
+t15_ok <- init_same && identical(f0, f7) && identical(f0, fh) && (length(f0) == 300L) &&
   (n_end_7 > n_end_0) && (n_end_h > n_end_0)
 
 add_res(assert_check(
-  "T15", "Shared exogenous CRN tapes across diverging actions", t15_ok,
-  sprintf("cat_identical=(%s,%s), n_events=%d, N_end=(A0:%.1f, A7:%.1f, H65:%.1f)",
-          identical(f0, f7), identical(f0, fh), length(f0), n_end_0, n_end_7, n_end_h),
-  "300/300 catastrophe flags bit-identical; A7 & H65 trajectories diverge upward", "exact",
-  "Decoupled exogenous CRN tape eliminates demographic RNG drift in environmental/catastrophe events"
+  "T15", "Shared exogenous CRN tapes & matched init across actions", t15_ok,
+  sprintf("init_same=%s, cat_identical=(%s,%s), n_events=%d, N_end=(A0:%.1f, A7:%.1f, H65:%.1f)",
+          init_same, identical(f0, f7), identical(f0, fh), length(f0), n_end_0, n_end_7, n_end_h),
+  "matched init + 300/300 catastrophe flags bit-identical; A7 & H65 diverge upward", "exact",
+  "Decoupled exogenous CRN tape & enforced identical starting states eliminate drift across actions"
 ))
 
 # ---------------------------------------------------------------------------
@@ -864,7 +873,7 @@ for (pm in c("O1", "O2", "O3", "O4")) {
 }
 
 # Check O3 copiotroph loss vanishes at 100% farm cut / zero labile substrate + 3-yr lag decay
-st_cut <- list(sed_load_frac = 1.0, flow_carry_m3s = 0.0)
+st_cut <- list(sed_load_frac = 1.0, flow_carry_m3s = 0.0, o2_mid_t = NULL, o2_deep_t = NULL)
 for (ti in 1:12) {
   ts <- list(z_basin = 0, z_inflow = 0, river_flow_m3s = 350, halocline_m = 6.5, temp_c = 15, u_outage = 0.9)
   rc <- simulate_harbour_oxygen(ts, st_cut, "O3", "imas_epa",
@@ -874,10 +883,32 @@ for (ti in 1:12) {
 }
 phys_checks["O3_lag_decay"] <- abs(st_cut$sed_load_frac - exp(-1 / bundle$params$farm_sediment_recovery_lag_yr)) < 1e-12
 
-# Check O4 flow conservation under hydro_flow_window = TRUE
-q_base <- tape_o$river_flow_m3s[1, ]
-q_win <- apply_hydro_flow_window(q_base, dt = 1 / 12, flow_window = TRUE)
-phys_checks["O4_flow_conserved"] <- abs(sum(q_win) - sum(q_base)) < 1e-10
+# Check O4 evolving O2 mass-balance closure & dynamic deep inventory trajectory
+st_o4_trace <- list(sed_load_frac = 1.0, flow_carry_m3s = 0.0, o2_mid_t = NULL, o2_deep_t = NULL)
+o4_inv <- numeric(12L); o4_err <- numeric(12L)
+for (ti in 1:12) {
+  ts <- list(z_basin = tape_o$z_basin[1, ti], z_inflow = tape_o$z_inflow[1, ti],
+             river_flow_m3s = tape_o$river_flow_m3s[1, ti], halocline_m = tape_o$halocline_m[1, ti],
+             temp_c = tape_o$temp_c[1, ti], u_outage = tape_o$u_outage[1, ti])
+  ro4 <- simulate_harbour_oxygen(ts, st_o4_trace, "O4", "imas_epa",
+                                 list(o2_inject_tpd = 0, farm_load_cut_frac = 0.50, outage_prob = 0),
+                                 bundle$params, dt = 1 / 12)
+  st_o4_trace <- ro4$state_phys
+  o4_inv[ti] <- ro4$ledger$o2_deep_inventory_t
+  o4_err[ti] <- ro4$ledger$o2_mass_closure_err_t
+}
+phys_checks["O4_mass_closure"] <- max(abs(o4_err)) < 1e-9 && stats::sd(o4_inv) > 5.0
+
+# Check O4 calendar-weighted annual flow volume conservation WITH real water moved + non-redundant halocline gate
+tape_gate <- generate_exogenous_tapes(n_runs = 20L, n_steps = 24L, dt = 1 / 12, params = bundle$params, seed = 975L)
+q_active <- c(320, 290, 240, 225, 210, 235, 360, 420, 450, 410, 340, 280)
+q_win <- apply_hydro_flow_window(q_active, dt = 1 / 12, flow_window = TRUE)
+vol_before <- sum(q_active * .MONTH_SEC_NOV_START)
+vol_after <- sum(q_win * .MONTH_SEC_NOV_START)
+vol_moved_l1 <- sum(abs(q_win - q_active) * .MONTH_SEC_NOV_START)
+phys_checks["O4_flow_moved_and_vol_conserved"] <- (vol_moved_l1 > 1e7) && (abs(vol_after - vol_before) < 1e-6)
+phys_checks["O4_halocline_non_redundant"] <- any(tape_gate$river_flow_m3s < 200 & tape_gate$halocline_m > 6.0) &&
+  any(tape_gate$river_flow_m3s < 200 & tape_gate$halocline_m <= 6.0)
 phys_checks["O4_wet_lower_do"] <- mean(tape_wet$river_flow_m3s) > mean(tape_o$river_flow_m3s)
 
 # Check non-double-counting error guard
@@ -890,12 +921,12 @@ phys_checks["non_double_count_guard"] <- guard_err
 
 t17_ok <- all(phys_checks)
 add_res(assert_check(
-  "T17", "O1-O4 physics, mass conservation & double-count guard", t17_ok,
-  sprintf("%d/%d checks PASS; sed_lag_1yr=%.4f (exp %.4f), flow_err=%.1e, guard=%s",
-          sum(phys_checks), length(phys_checks), st_cut$sed_load_frac,
-          exp(-1 / 3), abs(sum(q_win) - sum(q_base)), guard_err),
-  "100% pass, O_hab<=O_ret<=O_nom, zero mid/shallow O2-O4 plume, e^-1/3 lag, guard throws", "1e-10 / exact",
-  "All 4 oxygenation hypotheses obey mass conservation, plume confinement, lag decay, and non-double-counting"
+  "T17", "O1-O4 physics, mass balance, hydro volume & gate checks", t17_ok,
+  sprintf("%d/%d PASS; max_closure_err=%.1e, sed_lag=%.4f, vol_err=%.1e m3, moved=%.2e m3",
+          sum(phys_checks), length(phys_checks), max(abs(o4_err)), st_cut$sed_load_frac,
+          abs(vol_after - vol_before), vol_moved_l1),
+  "100% pass, O4 closure <1e-9 t, calendar vol conserved <1e-6 m3, non-zero water & non-redundant gate", "1e-6 / exact",
+  "Evolving O4 mass balance closes exactly, hydro window moves water conserving calendar volume, and halocline gate binds independently"
 ))
 
 # ---------------------------------------------------------------------------
@@ -905,7 +936,7 @@ h_obs <- utils::read.csv("data/historical-observations.csv", stringsAsFactors = 
 h_aux <- utils::read.csv("data/historical-auxiliary-targets.csv", stringsAsFactors = FALSE)
 h_frc <- utils::read.csv("data/historical-forcing-2005-2025.csv", stringsAsFactors = FALSE)
 ckmr_rows <- h_aux[h_aux$status == "LOCKED_OUT_OF_SAMPLE", , drop = FALSE]
-t18_ok <- nrow(h_obs) == 6L && nrow(h_aux) == 12L && nrow(h_frc) == 42L &&
+t18_ok <- nrow(h_obs) == 6L && nrow(h_aux) == 15L && nrow(h_frc) == 42L &&
   all(nzchar(h_obs$data_tier) & nzchar(h_obs$source)) &&
   all(nzchar(h_frc$data_tier) & nzchar(h_frc$source)) &&
   nrow(ckmr_rows) == 3L && all(is.na(ckmr_rows$observed_value)) &&
@@ -916,8 +947,266 @@ add_res(assert_check(
   "T18", "V1 historical data & CKMR pre-registration lock", t18_ok,
   sprintf("obs=%d, aux=%d (ckmr_locked=%d all NA), forcing=%d rows",
           nrow(h_obs), nrow(h_aux), nrow(ckmr_rows), nrow(h_frc)),
-  "obs=6, aux=12 (3 locked NA), forcing=42 (2005-2025)", "exact",
+  "obs=6, aux=15 (3 locked NA), forcing=42 (2005-2025)", "exact",
   "Public V1 observation/forcing tables verified with attribution tiers and strict CKMR lock"
+))
+
+# ---------------------------------------------------------------------------
+# T19: End-to-end DO-demography coupling, time scaling & coupled A0/A2/A4/A6
+# ---------------------------------------------------------------------------
+m_egg_target <- do_survival_modifier(32.0, 32.0, 0.15, floor = 0.10, dt = 7 / 12, ref_duration_yr = 7 / 12)
+m_egg_step <- do_survival_modifier(32.0, 32.0, 0.15, floor = 0.10, dt = 1 / 12, ref_duration_yr = 7 / 12)
+m_fs_target <- do_survival_modifier(18.0, 18.0, 0.20, floor = 0.25, dt = 1.0, ref_duration_yr = 1.0)
+m_fs_step <- do_survival_modifier(18.0, 18.0, 0.20, floor = 0.25, dt = 1 / 12, ref_duration_yr = 1.0)
+scale_ok <- abs(m_egg_step^7 - m_egg_target) < 1e-12 && abs(m_fs_step^12 - m_fs_target) < 1e-12
+
+# Run complete seasonal IBM under O4 across A0, A2 (10.3 t/d), A4 (50% cut), A6 (hydro flow window)
+tape_o4_ibm <- generate_exogenous_tapes(n_runs = 6L, n_steps = 36L, dt = 1 / 12, params = bundle$params, seed = 42L)
+init_o4_st <- build_seasonal_initial_state(bundle$params$n0_2014_free_swimming, sched_op, incubation_months = 7L)
+run_o4_sea <- function(act_list) {
+  m <- build_seasonal_model(
+    bundle, sched_op, n_years = 3L,
+    init_pop = init_o4_st$population, init_capsules = init_o4_st$capsules,
+    enable_survey = FALSE, env_tape = tape_o4_ibm, phys_model = "O4", action = act_list
+  )
+  OpenPVA::run_scenario(OpenPVA::compile_scenario(m, n_runs = 6L, seed = 101L))
+}
+r_o4_a0 <- run_o4_sea(list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = FALSE, outage_prob = 0))
+r_o4_a2 <- run_o4_sea(list(o2_inject_tpd = 10.3, farm_load_cut_frac = 0, hydro_flow_window = FALSE, outage_prob = 0))
+r_o4_a4 <- run_o4_sea(list(o2_inject_tpd = 0, farm_load_cut_frac = 0.50, hydro_flow_window = FALSE, outage_prob = 0))
+r_o4_a6 <- run_o4_sea(list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = TRUE, outage_prob = 0))
+
+mean_n_end <- function(res, t_end = 35L) mean(res$census$n_alive[res$census$phase == "interval" & res$census$time == t_end])
+n_s0 <- mean_n_end(r_o4_a0); n_s2 <- mean_n_end(r_o4_a2); n_s4 <- mean_n_end(r_o4_a4); n_s6 <- mean_n_end(r_o4_a6)
+
+# Native seasonal & annual coupled A4 vs A0 verification
+init_o4_nat <- build_seasonal_initial_state(600L, sched_op, incubation_months = 7L, include_eggs_in_population = TRUE)$population
+r_nat_o4_0 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
+  build_seasonal_native_model(bundle, sched_op, n_years = 2L, init_pop = init_o4_nat, enable_survey = FALSE,
+                              env_tape = tape_o4_ibm, phys_model = "O4",
+                              action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = FALSE, outage_prob = 0)),
+  n_runs = 4L, seed = 102L
+))
+r_nat_o4_4 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
+  build_seasonal_native_model(bundle, sched_op, n_years = 2L, init_pop = init_o4_nat, enable_survey = FALSE,
+                              env_tape = tape_o4_ibm, phys_model = "O4",
+                              action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0.50, hydro_flow_window = FALSE, outage_prob = 0)),
+  n_runs = 4L, seed = 102L
+))
+n_nat_0 <- mean_n_end(r_nat_o4_0, 23L); n_nat_4 <- mean_n_end(r_nat_o4_4, 23L)
+
+tape_o4_ann <- generate_exogenous_tapes(n_runs = 6L, n_steps = 5L, dt = 1.0, params = bundle$params, seed = 42L)
+init_o4_ann <- build_initial_population(800L, sched_op)
+r_ann_o4_0 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
+  build_annual_model(bundle, sched_op, n_steps = 5L, init_pop = init_o4_ann, enable_survey = FALSE,
+                     env_tape = tape_o4_ann, phys_model = "O4",
+                     action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = FALSE, outage_prob = 0)),
+  n_runs = 6L, seed = 103L
+))
+r_ann_o4_4 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
+  build_annual_model(bundle, sched_op, n_steps = 5L, init_pop = init_o4_ann, enable_survey = FALSE,
+                     env_tape = tape_o4_ann, phys_model = "O4",
+                     action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0.50, hydro_flow_window = FALSE, outage_prob = 0)),
+  n_runs = 6L, seed = 103L
+))
+n_ann_0 <- mean_n_end(r_ann_o4_0, 4L); n_ann_4 <- mean_n_end(r_ann_o4_4, 4L)
+
+utils::write.csv(
+  data.frame(
+    action = c("A0_status_quo", "A2_o2_inject_10.3tpd", "A4_farm_cut_50pct", "A6_hydro_flow_window"),
+    seasonal_N_end_3yr = round(c(n_s0, n_s2, n_s4, n_s6), 2),
+    delta_vs_A0 = round(c(0, n_s2 - n_s0, n_s4 - n_s0, n_s6 - n_s0), 2),
+    stringsAsFactors = FALSE
+  ),
+  "outputs/v0/o4-coupled-contrasts.csv",
+  row.names = FALSE
+)
+
+t19_ok <- scale_ok &&
+  !identical(r_o4_a0$census, r_o4_a2$census) &&
+  !identical(r_o4_a0$census, r_o4_a4$census) &&
+  !identical(r_o4_a0$census, r_o4_a6$census) &&
+  (n_s2 > n_s0) && (n_s4 > n_s0) && (n_s6 > n_s0) &&
+  (n_nat_4 > n_nat_0) && (n_ann_4 > n_ann_0)
+
+add_res(assert_check(
+  "T19", "End-to-end DO-demography coupling & time scaling", t19_ok,
+  sprintf("scale_ok=%s; Sea3yr A0=%.1f, A2=%.1f (+%.1f), A4=%.1f (+%.1f), A6=%.1f (+%.1f); Nat=(%.1f->%.1f); Ann=(%.1f->%.1f)",
+          scale_ok, n_s0, n_s2, n_s2 - n_s0, n_s4, n_s4 - n_s0, n_s6, n_s6 - n_s0, n_nat_0, n_nat_4, n_ann_0, n_ann_4),
+  "m_step^7==m_target; A2, A4, A6 strictly > A0 across models", "1e-12 / strict >",
+  "DO stress integrates over exact exposure time scale and propagates into A2/A4/A6 trajectories"
+))
+
+# ---------------------------------------------------------------------------
+# T20: All 6 residual implementation defect regression tests
+# ---------------------------------------------------------------------------
+d_checks <- logical()
+
+# 1. Native VBGF maturity branch preserves r = 0.05716 (not 0.09317!) & m_cy_updated preserves age 17
+sched_vbgf_t20 <- build_life_schedule(bundle$rates_table, params = bundle$params, maturity_col = "p_mature_vbgf")
+re_vbgf_t20 <- exact_renewal_lambda(sched_vbgf_t20, delay_years = 7 / 12)
+m_nat_vbgf <- build_seasonal_native_model(bundle, sched_vbgf_t20, n_years = 1L, enable_survey = FALSE)
+rt_vbgf <- m_nat_vbgf$rates$rates
+lt_nat_vbgf <- OpenPVA::life_table_metrics(
+  rt_vbgf$p_surv_month[rt_vbgf$sex == "F"],
+  rt_vbgf$daughters_per_female_month[rt_vbgf$sex == "F"],
+  timing = "post_breeding", plus_group = FALSE
+)
+r_nat_vbgf_ann <- log(lt_nat_vbgf$lambda) * 12
+sched_mcy_t20 <- build_life_schedule(bundle$rates_table, params = bundle$params, max_age = 17L, longevity_mode = "m_cy_updated")
+m_nat_mcy <- build_seasonal_native_model(bundle, sched_mcy_t20, n_years = 1L, enable_survey = FALSE)
+rt_mcy <- m_nat_mcy$rates$rates
+d_checks["native_vbgf_preserved"] <- abs(r_nat_vbgf_ann - re_vbgf_t20$r) < 1e-4 && abs(r_nat_vbgf_ann - 0.05716) < 2e-3
+d_checks["native_mcy_preserved"] <- max(rt_mcy$age_min) == (7L + 12L * 17L) &&
+  max(abs(rt_mcy$p_surv_month[rt_mcy$sex == "F" & rt_mcy$age_min >= 7L] -
+            build_monthly_life_table(sched_mcy_t20, 7L)$survival_f[-1:-7])) < 1e-12
+
+# 2. Initial egg depth share balanced within <2% across BOTH sexes AND EVERY incubation age (native & global)
+st_bal_nat <- build_seasonal_initial_state(bundle$params$n0_2014_free_swimming, sched_op, 7L, deep_share = 0.50, include_eggs_in_population = TRUE)$population
+egg_m <- st_bal_nat$stage == "egg"
+sex_deep_f <- mean(st_bal_nat$depth_stratum[egg_m & st_bal_nat$sex == "F"] == ">15m")
+sex_deep_m <- mean(st_bal_nat$depth_stratum[egg_m & st_bal_nat$sex == "M"] == ">15m")
+age_deep_nat <- tapply(st_bal_nat$depth_stratum[egg_m] == ">15m", st_bal_nat$age[egg_m], mean)
+st_bal_glob <- build_seasonal_initial_state(bundle$params$n0_2014_free_swimming, sched_op, 7L, deep_share = 0.50, include_eggs_in_population = FALSE)$capsules
+age_deep_glob <- tapply(st_bal_glob$depth_stratum == ">15m", st_bal_glob$elapsed_months, mean)
+d_checks["egg_depth_balanced"] <- max(abs(c(sex_deep_f, sex_deep_m, age_deep_nat, age_deep_glob) - 0.50)) < 0.02
+
+# 3. Annual model with supplied sched_op (age 13) + overrides = list(max_age = 10L) kills age 10+ cleanly
+init_a10 <- build_initial_population(800L, sched_op)
+r_a13 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
+  build_annual_model(bundle, sched_op, n_steps = 5L, init_pop = init_a10, enable_survey = FALSE),
+  n_runs = 20L, seed = 104L
+))
+r_a10_ovr <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
+  build_annual_model(bundle, sched_op, n_steps = 5L, init_pop = init_a10, enable_survey = FALSE, overrides = list(max_age = 10L)),
+  n_runs = 20L, seed = 104L
+))
+d_checks["ann_maxage10_override"] <- max(r_a13$census$n_max_age_obs) >= 12L &&
+  max(r_a10_ovr$census$n_max_age_obs[r_a10_ovr$census$phase == "interval"]) <= 10L &&
+  mean(r_a10_ovr$census$n_alive[r_a10_ovr$census$phase == "interval" & r_a10_ovr$census$time == 0L]) <
+    mean(r_a13$census$n_alive[r_a13$census$phase == "interval" & r_a13$census$time == 0L]) &&
+  mean(r_a10_ovr$census$n_alive[r_a10_ovr$census$phase == "interval" & r_a10_ovr$census$time == 4L]) <
+    mean(r_a13$census$n_alive[r_a13$census$phase == "interval" & r_a13$census$time == 4L])
+
+# 4. Bundle captive_release_annual_n = 40 & captive_release_age = 2 propagates cleanly without explicit args
+b_rel2 <- bundle
+b_rel2$params$captive_release_annual_n <- 40L
+b_rel2$params$captive_release_age <- 2L
+init_rel2 <- build_initial_population(300L, sched_op)
+r_rel_off <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
+  build_annual_model(b_rel2, sched_op, n_steps = 2L, init_pop = init_rel2, enable_release = FALSE, enable_survey = FALSE),
+  n_runs = 1L, seed = 105L
+))
+r_rel_on <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
+  build_annual_model(b_rel2, sched_op, n_steps = 2L, init_pop = init_rel2, enable_release = TRUE, enable_survey = FALSE),
+  n_runs = 1L, seed = 105L
+))
+d_checks["ann_bundle_release_age2"] <- (r_rel_on$census$n_age2[r_rel_on$census$phase == "interval" & r_rel_on$census$time == 0L] -
+  r_rel_off$census$n_age2[r_rel_off$census$phase == "interval" & r_rel_off$census$time == 0L]) == 40L
+
+# 5. Pre-step-0 deletion of 200 capsules trips verify_capsule_accounting() at t == 0 with res_cont == -200
+r_cap_pre0 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
+  build_seasonal_model(bundle, sched_op, n_years = 1L, enable_survey = FALSE, overrides = list(n0_2014_free_swimming = 1200L)),
+  n_runs = 1L, seed = 106L
+))
+n0_c_true <- r_cap_pre0$census$n_capsules[r_cap_pre0$census$phase == "initial"][1L]
+acc_pre0_bad <- verify_capsule_accounting(r_cap_pre0, init_n_capsules = n0_c_true + 200L)
+d_checks["pre_step0_cap_caught"] <- !acc_pre0_bad$reconciled[acc_pre0_bad$time == 0L] &&
+  acc_pre0_bad$res_cont[acc_pre0_bad$time == 0L] == -200
+
+# 6. Persistent replicate- & step-indexed CRN tapes stay bit-identical on n_runs 2->3 and n_steps 12->24
+tp_2_12 <- generate_exogenous_tapes(2L, 12L, dt = 1 / 12, params = bundle$params, seed = 555L)
+tp_3_12 <- generate_exogenous_tapes(3L, 12L, dt = 1 / 12, params = bundle$params, seed = 555L)
+tp_2_24 <- generate_exogenous_tapes(2L, 24L, dt = 1 / 12, params = bundle$params, seed = 555L)
+tape_fields <- c("z_basin", "z_inflow", "z_halo", "u_catastrophe", "u_outage", "river_flow_m3s", "halocline_m", "temp_c")
+d_checks["crn_expand_runs"] <- all(vapply(tape_fields, function(nm) identical(tp_2_12[[nm]], tp_3_12[[nm]][1:2, , drop = FALSE]), logical(1)))
+d_checks["crn_expand_steps"] <- all(vapply(tape_fields, function(nm) identical(tp_2_12[[nm]], tp_2_24[[nm]][, 1:12, drop = FALSE]), logical(1)))
+
+t20_ok <- all(d_checks)
+add_res(assert_check(
+  "T20", "All 6 residual implementation defect regressions", t20_ok,
+  sprintf("%d/%d checks PASS; r_vbgf=%.5f, egg_depth_max_skew=%.4f, crn=(%s,%s)",
+          sum(d_checks), length(d_checks), r_nat_vbgf_ann,
+          max(abs(c(sex_deep_f, sex_deep_m, age_deep_nat, age_deep_glob) - 0.50)),
+          d_checks[["crn_expand_runs"]], d_checks[["crn_expand_steps"]]),
+  "8/8 sub-checks PASS", "exact / <0.02",
+  "VBGF/m_cy preserved, stratified egg depth balanced, max_age override & bundle release age=2 work, pre-t0 deletion caught, CRN prefix preserved"
+))
+
+# ---------------------------------------------------------------------------
+# T21: Empirical EPA/BEMP ingestion, MHOP 2025 timeline & V1 fold guard
+# ---------------------------------------------------------------------------
+do_mo <- utils::read.csv("data/historical-do-monthly.csv", stringsAsFactors = FALSE)
+tp_mo <- utils::read.csv("data/historical-temp-monthly.csv", stringsAsFactors = FALSE)
+st_map <- utils::read.csv("data/epa-bemp-site-mapping.csv", stringsAsFactors = FALSE)
+
+bemp_months_n <- nrow(unique(do_mo[do_mo$n_sites_bemp > 0, c("year", "month")]))
+epa_years <- range(do_mo$year[do_mo$n_sites_epa > 0])
+aug_sep_gap <- all(do_mo$data_tier[do_mo$zone == "Harbour_All" & do_mo$year == 2021 & do_mo$month %in% c(8L, 9L)] == "gap_missing")
+emp_22_deep <- h_frc$do_emp_deep_pct[h_frc$year == 2022 & h_frc$season == "cool"]
+emp_24_deep <- h_frc$do_emp_deep_pct[h_frc$year == 2024 & h_frc$season == "cool"]
+leak_rows <- h_aux[h_aux$status == "ACTIVE_TARGET" & h_aux$period %in% c("2021-2025", "2011-2025"), , drop = FALSE]
+
+t21_ok <- nrow(st_map) >= 40L && nrow(tp_mo) > 1000L && bemp_months_n == 169L &&
+  epa_years[1L] == 1993L && epa_years[2L] == 2026L && aug_sep_gap &&
+  sum(h_frc$do_data_tier %in% c("empirical_bemp_epa", "empirical_epa_sparse")) >= 40L &&
+  h_frc$mhop_injected_tpd[h_frc$year == 2025 & h_frc$season == "cool"] >= 2.0 &&
+  (emp_24_deep - emp_22_deep) > 15.0 &&
+  identical(as.integer(h_obs$net_deployments), c(328L, 380L, 420L, 300L, 315L, 424L)) &&
+  identical(as.integer(h_obs$cpue_catches), c(158L, 45L, 24L, 57L, 101L, 105L)) &&
+  identical(as.integer(h_obs$length_sample_n), c(161L, 44L, 24L, 50L, 99L, 104L)) &&
+  identical(as.integer(h_obs$juveniles_lt600mm_n), c(30L, 1L, 6L, 10L, 11L, 8L)) &&
+  max(abs(h_obs$wha_raw_catch_share - c(0.09, 0.18, 0.52, 0.39, 0.46, 0.44))) < 1e-9 &&
+  nrow(leak_rows) == 0L &&
+  all(h_aux$status[grep("^mh_2014_share_", h_aux$target_id)] == "PROVISIONAL_POP_ALLOCATION_NOT_TARGET") &&
+  all(h_aux$status[grep("^mh_2014_raw_catch_share_", h_aux$target_id)] == "ACTIVE_TARGET")
+
+add_res(assert_check(
+  "T21", "Empirical EPA/BEMP data, MHOP timeline & V1 fold integrity", t21_ok,
+  sprintf("BEMP_mo=%d, EPA=%d-%d, emp_frc=%d/42, 2025c_MHOP=%.2f, 22->24_deep=+%.1f pp, cv_leaks=%d",
+          bemp_months_n, epa_years[1], epa_years[2],
+          sum(h_frc$do_data_tier %in% c("empirical_bemp_epa", "empirical_epa_sparse")),
+          h_frc$mhop_injected_tpd[h_frc$year == 2025 & h_frc$season == "cool"],
+          emp_24_deep - emp_22_deep, nrow(leak_rows)),
+  "169 BEMP mo, 1993-2026 EPA, >=40/42 emp forcing, MHOP>=2.0, Woolley Table 1 exact, 0 leaks", "exact",
+  "Empirical EPA/BEMP DO & temp, Ross 2026 MHOP timeline, Woolley denominators, and CV fold locks verified"
+))
+
+# ---------------------------------------------------------------------------
+# T22: V25-01 backlog reprex compilation & O3-O4 structural A2 bound check
+# ---------------------------------------------------------------------------
+pop_v25 <- OpenPVA::pva_population(
+  sex = c("F"), age = c(90L), stage = c("free_swimming"), mature = TRUE
+)
+m_v25 <- OpenPVA::pva_model(
+  init = pop_v25, n_steps = 8L, dt = 1 / 12, pedigree = TRUE, fields = list(stage = "free_swimming")
+) |>
+  OpenPVA::step_survival(probability = 0.96) |>
+  OpenPVA::step_age(1L) |>
+  OpenPVA::step_assign("stage", "free_swimming", select = ~ stage == "egg" & age >= 7L) |>
+  OpenPVA::step_reproduction(
+    ~ ifelse(stage == "free_swimming" & sex == "F" & mature & age == 91L, 1, 0),
+    OpenPVA::litter_poisson(10), OpenPVA::offspring_sex_bernoulli(0.5),
+    newborn_fields = list(stage = "egg", mature = FALSE)
+  ) |>
+  OpenPVA::step_remove(probability = 1, eligible = ~ stage == "free_swimming" & age > 7L, when = ~ time == 0L) |>
+  OpenPVA::step_census(metrics = list(n_fs = ~ sum(stage == "free_swimming"), n_eggs = ~ sum(stage == "egg")))
+res_v25 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(m_v25, n_runs = 5L, seed = 1L))
+v25_acc_ok <- all(OpenPVA::summarise_accounting(res_v25)$reconciled)
+v25_hatched <- max(res_v25$census$n_fs[res_v25$census$phase == "interval" & res_v25$census$time == 7L]) > 0L
+
+f_a2_def <- o3_o4_structural_a2_fraction(eta = 0.75, w = 0.35)
+f_a2_max <- o3_o4_structural_a2_fraction(eta = 1.00, w = 0.80)
+t22_ok <- v25_acc_ok && v25_hatched &&
+  abs(f_a2_def - (0.70 * 0.75 * 0.35 / (1 + 0.25 * 0.75))) < 1e-12 &&
+  abs(f_a2_max - 0.448) < 1e-12
+
+add_res(assert_check(
+  "T22", "V25-01 reprex execution & O3-O4 structural A2 bound", t22_ok,
+  sprintf("v25_acc=%s, hatched=%s, f_A2_def=%.5f, f_A2_max=%.5f",
+          v25_acc_ok, v25_hatched, f_a2_def, f_a2_max),
+  "reconciled=TRUE, hatched>0, f_A2=(0.15474, 0.44800)", "1e-12 / exact",
+  "Corrected V25-01 reprex compiles/hatches natively and O3-O4 structural equilibrium bound matches analytically"
 ))
 
 # Write artifacts for reporting

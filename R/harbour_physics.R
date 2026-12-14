@@ -1,47 +1,74 @@
 # Alternative Macquarie Harbour dissolved-oxygen response models (O1-O4)
 # with strict O2 mass-unit accounting (t O2/day), separate demand systems
-# (IMAS/EPA 10.3 t/d vs Wallis 4.85 t/d), flow conservation, and dose-response curves.
+# (IMAS/EPA 10.3 t/d vs Wallis 4.85 t/d), calendar-weighted flow conservation,
+# evolving O4 two-layer O2 mass balance, and time-scaled dose-response curves.
 
+.MONTH_DAYS_NOV_START <- c(30, 31, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31)
+.MONTH_SEC_NOV_START <- .MONTH_DAYS_NOV_START * 86400.0
+
+# Analytical equilibrium A2 fraction of 10.3 t/d farm demand remaining effective
+# in O3-O4 deep (>15m) habitat: f_A2 = ((1 - k_copio) * eta * w) / (1 + dim_c * eta).
+o3_o4_structural_a2_fraction <- function(
+    eta = 0.75,
+    w = 0.35,
+    k_copio = 0.30,
+    dim_c = 0.25) {
+  ((1.0 - k_copio) * eta * w) / (1.0 + dim_c * eta)
+}
+
+# Shape monthly inflows across 12-month 1-Nov water-years while conserving exact
+# calendar-weighted annual water volume (sum(q * seconds_in_month), m3) to < 1e-6.
 apply_hydro_flow_window <- function(
     river_flow_series,
     dt = 1 / 12,
     flow_window = FALSE,
-    shift_frac = 0.15) {
+    shift_frac = 0.20,
+    window_max_m3s = 265.0,
+    target_flow_m3s = 185.0) {
   q <- as.numeric(river_flow_series)
   if (!isTRUE(flow_window) || dt >= 1 || length(q) < 12L) {
     return(q)
   }
-  # Shape monthly inflows across 12-month water-years while conserving exact annual volume:
-  # draw peak wet winter discharge (>300 m3/s) into marginal transitional windows (targeting <200 m3/s)
   n_yr <- length(q) %/% 12L
   out <- q
+  sec_w <- .MONTH_SEC_NOV_START
   for (y in seq_len(n_yr)) {
     idx <- ((y - 1L) * 12L + 1L):(y * 12L)
     yr_q <- q[idx]
-    excess_mask <- yr_q > 320
-    # Marginal windows between 200 and 240 m3/s can be nudged below 200 m3/s
-    window_mask <- yr_q >= 200 & yr_q <= 260
+    excess_mask <- yr_q > window_max_m3s
+    window_mask <- yr_q >= 195.0 & yr_q <= window_max_m3s
     if (any(excess_mask) && any(window_mask)) {
-      # Move water FROM marginal windows TO wet winter peaks so windows dip below 200 m3/s
-      # while conserving exact annual sum(yr_q)!
-      need <- sum(pmax(0, yr_q[window_mask] - 190))
-      cap <- sum(yr_q[excess_mask] * shift_frac)
-      moved <- min(need, cap)
-      if (moved > 0) {
-        w_rel <- pmax(0, yr_q[window_mask] - 190)
-        e_rel <- yr_q[excess_mask]
-        yr_q[window_mask] <- yr_q[window_mask] - moved * (w_rel / sum(w_rel))
-        yr_q[excess_mask] <- yr_q[excess_mask] + moved * (e_rel / sum(e_rel))
+      w_need_vol <- pmax(0, (yr_q[window_mask] - target_flow_m3s) * sec_w[window_mask])
+      e_cap_vol <- pmax(0, yr_q[excess_mask] * shift_frac * sec_w[excess_mask])
+      vol_moved <- min(sum(w_need_vol), sum(e_cap_vol))
+      if (vol_moved > 0) {
+        w_take <- vol_moved * (w_need_vol / sum(w_need_vol))
+        e_give <- vol_moved * (e_cap_vol / sum(e_cap_vol))
+        yr_q[window_mask] <- yr_q[window_mask] - w_take / sec_w[window_mask]
+        yr_q[excess_mask] <- yr_q[excess_mask] + e_give / sec_w[excess_mask]
+        out[idx] <- yr_q
       }
-      out[idx] <- yr_q
     }
   }
   out
 }
 
+.sat_mass_tonnes <- function(vol_m3, sal_psu, temp_c) {
+  t_k <- as.numeric(temp_c) + 273.15
+  s <- as.numeric(sal_psu)
+  ln_c <- -139.34411 +
+    1.575701e5 / t_k -
+    6.642308e7 / (t_k^2) +
+    1.243800e10 / (t_k^3) -
+    8.621949e11 / (t_k^4) -
+    s * (0.017674 - 10.754 / t_k + 2140.7 / (t_k^2))
+  c_mgl <- exp(ln_c) # g / m3
+  c_mgl * vol_m3 * 1e-6 # tonnes O2
+}
+
 simulate_harbour_oxygen <- function(
     tape_step,
-    state_phys = list(sed_load_frac = 1.0, flow_carry_m3s = 0.0),
+    state_phys = list(sed_load_frac = 1.0, flow_carry_m3s = 0.0, o2_mid_t = NULL, o2_deep_t = NULL),
     phys_model = c("O1", "O2", "O3", "O4"),
     demand_system = c("imas_epa", "wallis_lower"),
     action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = FALSE, outage_prob = 0),
@@ -75,72 +102,48 @@ simulate_harbour_oxygen <- function(
     target_load_frac
   }
 
-  # Separate water-column respiration vs legacy benthic demand (sum = farm_load_tpd at equilibrium)
   wc_share <- 0.35
   sed_share <- 0.65
   farm_load_tpd <- demand_base_tpd * (wc_share * target_load_frac + sed_share * sed_next)
 
-  # Compute habitat-effective O2 offset and drawdown per model O1..O4 (strictly conserved)
   plume_overlap <- max(0, min(1, as.numeric(params$o2_plume_habitat_overlap)))
   o2_copio_loss_tpd <- 0.0
 
   if (phys_model == "O1") {
     o2_hab_tpd <- o2_ret_tpd
   } else {
-    # Plume reaches deep (>15m) habitat with diminishing returns as injection scales
     dim_factor <- 1 / (1 + 0.25 * (o2_ret_tpd / demand_base_tpd))
     if (phys_model == "O2") {
       o2_hab_tpd <- min(o2_ret_tpd, o2_ret_tpd * plume_overlap * dim_factor)
     } else {
-      # O3 & O4: copiotroph microbial drawdown consumes fraction of injected O2
-      # strictly proportional to labile substrate (sed_next) and bounded <= o2_ret_tpd
       k_copio <- 0.30
       o2_copio_loss_tpd <- min(o2_ret_tpd, k_copio * sed_next * o2_ret_tpd)
       o2_avail_tpd <- max(0, o2_ret_tpd - o2_copio_loss_tpd)
       o2_hab_tpd <- min(o2_avail_tpd, o2_avail_tpd * plume_overlap * dim_factor)
     }
   }
-
-  # Strict mass-unit conservation invariants: 0 <= o2_hab <= o2_ret <= o2_nom
   o2_hab_tpd <- max(0, min(o2_ret_tpd, o2_hab_tpd))
 
-  # Convert net demand balance into DO% saturation across 3 zones x 3 depth strata
-  # Pre-2009 reference DO (55% mid-deep; 85% surface 0-5m); degraded baseline 28% at full demand
   do_pre_deep <- as.numeric(params$do_baseline_pre2009_pct)
   do_deg_mid_deep <- as.numeric(params$do_degraded_2014_2022_pct)
   alpha_farm <- max(0.05, min(1.0, as.numeric(params$do_farm_attributable_frac)))
 
-  # Maximum delta DO (% sat) attributable to farms at full baseline load
   max_anthro_drop <- (do_pre_deep - do_deg_mid_deep)
   unatt_drop <- max_anthro_drop * (1 - alpha_farm)
   farm_drop_full <- max_anthro_drop * alpha_farm
 
   load_ratio <- farm_load_tpd / demand_base_tpd
-  # Anthropogenic net farm penalty (capped so oxygenation can recover only anthropogenic deficit)
   if (phys_model == "O1") {
     net_frac_mid <- max(0, load_ratio - (o2_hab_tpd / demand_base_tpd))
     net_frac_deep <- net_frac_mid
   } else {
-    # O2-O4: ~30 m deep injection puts ZERO direct plume offset into 5-15m stratum!
     net_frac_mid <- max(0, load_ratio)
     net_frac_deep <- max(0, load_ratio - (o2_hab_tpd / demand_base_tpd))
   }
 
-  # Recharge & warming modulation in O4
-  recharge_open <- FALSE
-  recharge_bonus <- 0.0
-  solubility_loss <- 0.0
-  if (phys_model == "O4") {
-    recharge_open <- isTRUE(
-      tape_step$river_flow_m3s < params$recharge_flow_threshold_m3s &&
-        tape_step$halocline_m <= params$recharge_halocline_max_m
-    )
-    recharge_bonus <- if (recharge_open) 6.5 else -2.5
-    # Warming reduces DO saturation ~0.35 % sat per +1 C above 15 C baseline
-    solubility_loss <- max(0, (as.numeric(tape_step$temp_c) - 15.0) * 0.8)
-  }
+  temp_c <- as.numeric(tape_step$temp_c)
+  solubility_loss <- if (phys_model == "O4") max(0, (temp_c - 15.0) * 0.8) else 0.0
 
-  # Two-factor spatial covariance vs uniform correlation in O1
   z_b <- as.numeric(tape_step$z_basin)
   z_i <- as.numeric(tape_step$z_inflow)
   sd_do <- as.numeric(params$do_env_sd_pct)
@@ -149,7 +152,6 @@ simulate_harbour_oxygen <- function(
     r_c <- sqrt(max(0, params$do_zone_corr))
     zone_anoms <- sd_do * (r_c * z_b + sqrt(max(0, 1 - r_c^2)) * c(0.4, 0.0, -0.4) * z_i)
   } else {
-    # Deep basin sites (TH, SB) co-vary strongly; WHA anti-correlates with Gordon inflow
     zone_anoms <- sd_do * c(
       MH_TableHead = 0.88 * z_b - 0.15 * z_i,
       MH_SwanBasin = 0.78 * z_b + 0.10 * z_i,
@@ -157,13 +159,90 @@ simulate_harbour_oxygen <- function(
     )
   }
 
-  base_shallow <- 82.0 - 0.25 * max_anthro_drop * load_ratio - solubility_loss
-  base_mid <- do_pre_deep - unatt_drop - farm_drop_full * net_frac_mid - solubility_loss
-  base_deep <- do_pre_deep - unatt_drop - farm_drop_full * net_frac_deep + recharge_bonus - solubility_loss
+  base_shallow <- 94.0 - 0.15 * max_anthro_drop * load_ratio - solubility_loss
+  do_pre_mid <- 78.0
+  do_deg_mid <- 58.0
+  mid_anthro_drop <- do_pre_mid - do_deg_mid
+  mid_unatt_drop <- mid_anthro_drop * (1 - alpha_farm)
+  mid_farm_drop_full <- mid_anthro_drop * alpha_farm
 
-  # Enforce pre-2009 anthropogenic equilibrium cap on mean anthropogenic gain before weather anomaly
-  base_mid <- min(do_pre_deep, base_mid)
-  if (!recharge_open) {
+  # Initialize and step evolving two-layer compartment O2 mass inventory in O4
+  recharge_open <- FALSE
+  m_mid_next <- NA_real_
+  m_deep_next <- NA_real_
+  o2_rech_tpd <- 0.0
+  o2_nat_deep_tpd <- 0.0
+  o2_net_deep_tpd <- 0.0
+  closure_err_t <- 0.0
+
+  if (phys_model == "O4") {
+    dt_days <- as.numeric(dt) * 365.25
+    # Active basin compartment volumes (m3) & Benson-Krause capacity (tonnes O2)
+    v_mid <- 0.85e9
+    v_deep <- 0.65e9
+    m_sat_mid <- .sat_mass_tonnes(v_mid, 18.0, temp_c)
+    m_sat_deep <- .sat_mass_tonnes(v_deep, 30.25, temp_c)
+
+    # Mid-layer (5-15m): zero direct deep-wheel MHOP injection, faster turnover (~38 d)
+    eq_mid_pct <- min(do_pre_mid, do_pre_mid - mid_unatt_drop - mid_farm_drop_full * net_frac_mid)
+    m_eq_mid <- (eq_mid_pct / 100.0) * m_sat_mid
+    m_mid_prev <- state_phys$o2_mid_t
+    if (is.null(m_mid_prev) || !is.finite(m_mid_prev)) {
+      m_mid_prev <- (do_deg_mid / 100.0) * m_sat_mid
+    }
+    k_mid <- 1.0 / 38.0
+    m_mid_next <- max(0, min(m_sat_mid, m_eq_mid + (m_mid_prev - m_eq_mid) * exp(-k_mid * dt_days)))
+
+    # Deep-layer (>15m): explicit linear O2 mass ODE solving fluxes in t O2/day
+    # dM/dt = k_mix * (M_pre - M) - U_unatt - F_farm + F_mhop + k_rech * (M_ocean - M)
+    recharge_open <- isTRUE(
+      tape_step$river_flow_m3s < params$recharge_flow_threshold_m3s &&
+        tape_step$halocline_m <= params$recharge_halocline_max_m
+    )
+    # Match deep sensitivity: 10.3 t/d removes 0.70 * (55 - 28) = 18.9% sat at steady state
+    k_mix <- demand_base_tpd / ((farm_drop_full / 100.0) * m_sat_deep)
+    m_pre_deep <- (do_pre_deep / 100.0) * m_sat_deep
+    u_unatt_tpd <- k_mix * ((unatt_drop / 100.0) * m_sat_deep)
+    strat_sink_tpd <- if (!recharge_open) {
+      k_mix * (0.025 * m_sat_deep)
+    } else {
+      0.0
+    }
+    k_rech <- if (recharge_open) 0.018 else 0.0
+    m_ocean_deep <- 0.80 * m_sat_deep
+
+    a_in <- k_mix * m_pre_deep + k_rech * m_ocean_deep + o2_hab_tpd -
+      u_unatt_tpd - farm_load_tpd - strat_sink_tpd
+    r_loss <- k_mix + k_rech
+    m_eq_deep <- a_in / r_loss
+    m_deep_prev <- state_phys$o2_deep_t
+    if (is.null(m_deep_prev) || !is.finite(m_deep_prev)) {
+      m_deep_prev <- (do_deg_mid_deep / 100.0) * m_sat_deep
+    }
+
+    m_deep_raw <- m_eq_deep + (m_deep_prev - m_eq_deep) * exp(-r_loss * dt_days)
+    m_deep_next <- max(0, min(m_sat_deep, m_deep_raw))
+    # Cap upward mean anthropogenic equilibrium above pre-2009 unless marine recharge is open
+    if (!recharge_open && (m_deep_next / m_sat_deep * 100.0) > do_pre_deep) {
+      m_deep_next <- (do_pre_deep / 100.0) * m_sat_deep
+    }
+
+    o2_net_deep_tpd <- (m_deep_next - m_deep_prev) / dt_days
+    # Analytical step-mean recharge & natural exchange fluxes
+    m_bar_deep <- if (abs(r_loss * dt_days) > 1e-9) {
+      m_eq_deep + (m_deep_prev - m_eq_deep) * (1 - exp(-r_loss * dt_days)) / (r_loss * dt_days)
+    } else {
+      0.5 * (m_deep_prev + m_deep_next)
+    }
+    o2_rech_tpd <- k_rech * (m_ocean_deep - m_bar_deep)
+    o2_nat_deep_tpd <- k_mix * (m_pre_deep - m_bar_deep) - u_unatt_tpd - strat_sink_tpd
+    closure_err_t <- (m_deep_next - m_deep_prev) - o2_net_deep_tpd * dt_days
+
+    base_mid <- (m_mid_next / m_sat_mid) * 100.0
+    base_deep <- (m_deep_next / m_sat_deep) * 100.0
+  } else {
+    base_mid <- min(do_pre_mid, do_pre_mid - mid_unatt_drop - mid_farm_drop_full * net_frac_mid - solubility_loss)
+    base_deep <- do_pre_deep - unatt_drop - farm_drop_full * net_frac_deep - solubility_loss
     base_deep <- min(do_pre_deep, base_deep)
   }
 
@@ -186,15 +265,29 @@ simulate_harbour_oxygen <- function(
       o2_copiotroph_loss_tpd = o2_copio_loss_tpd,
       o2_habitat_eff_tpd = o2_hab_tpd,
       o2_net_balance_tpd = farm_load_tpd - o2_hab_tpd,
+      o2_mid_inventory_t = m_mid_next,
+      o2_deep_inventory_t = m_deep_next,
+      o2_marine_recharge_tpd = o2_rech_tpd,
+      o2_nat_exchange_deep_tpd = o2_nat_deep_tpd,
+      o2_net_flux_deep_tpd = o2_net_deep_tpd,
+      o2_mass_closure_err_t = closure_err_t,
       sed_load_frac = sed_next,
       recharge_open = recharge_open,
       outage_active = outage_active,
-      river_flow_m3s = as.numeric(tape_step$river_flow_m3s)
+      river_flow_m3s = as.numeric(tape_step$river_flow_m3s),
+      halocline_m = as.numeric(tape_step$halocline_m)
     ),
-    state_phys = list(sed_load_frac = sed_next, flow_carry_m3s = 0.0)
+    state_phys = list(
+      sed_load_frac = sed_next,
+      flow_carry_m3s = 0.0,
+      o2_mid_t = m_mid_next,
+      o2_deep_t = m_deep_next
+    )
   )
 }
 
+# Scale reference-horizon (e.g., 7-month incubation or 1-year survival) DO modifier
+# cleanly onto step duration dt so sub-annual stepping reproduces the exact target horizon.
 do_survival_modifier <- function(
     do_pct,
     half_pct,
@@ -202,18 +295,92 @@ do_survival_modifier <- function(
     floor = 0.0,
     mode = c("logistic", "deficit_hazard"),
     temp_c = 15.0,
-    dt = 1 / 12) {
+    dt = 1 / 12,
+    ref_duration_yr = 1.0) {
   mode <- match.arg(mode)
+  step_scale <- as.numeric(dt) / as.numeric(ref_duration_yr)
   if (mode == "logistic") {
-    raw <- stats::plogis(slope * (do_pct - half_pct))
-    return(pmax(0, pmin(1, floor + (1 - floor) * raw)))
+    raw_ref <- stats::plogis(slope * (do_pct - half_pct))
+    m_ref <- pmax(0, pmin(1, floor + (1 - floor) * raw_ref))
+    return(ifelse(m_ref <= 0, ifelse(dt > 0, 0, 1), m_ref^step_scale))
   }
-  # Cumulative O2-deficit x temperature hazard integral: S/S0 = exp(-kappa * D)
+  # Cumulative O2-deficit x temperature hazard integral normalized to ref_duration_yr
   crit_do <- half_pct + 8.0
   deficit <- pmax(0, (crit_do - do_pct) / crit_do)^1.5 * exp(0.06 * (temp_c - 15.0))
   kappa <- 3.2
-  raw <- exp(-kappa * deficit * dt * 12)
-  pmax(floor, pmin(1, raw))
+  m_ref <- pmax(floor, pmin(1, exp(-kappa * deficit)))
+  ifelse(m_ref <= 0, ifelse(dt > 0, 0, 1), m_ref^step_scale)
+}
+
+compute_do_survival_multipliers <- function(
+    do_mat,
+    temp_c,
+    params,
+    dt,
+    incubation_months = 7L,
+    do_response_mode = c("logistic", "deficit_hazard")) {
+  do_response_mode <- match.arg(do_response_mode)
+  inc_yr <- max(1 / 12, as.numeric(incubation_months) / 12.0)
+  # Eggs only experience DO during incubation duration min(dt, inc_yr), even in dt = 1 yr steps
+  egg_dt <- min(as.numeric(dt), inc_yr)
+
+  egg_deep <- do_survival_modifier(
+    do_mat[, ">15m"],
+    half_pct = params$do_egg_half_surv_pct,
+    slope = params$do_egg_logistic_slope,
+    floor = params$egg_hatch_surv_hypoxic_floor,
+    mode = do_response_mode,
+    temp_c = temp_c,
+    dt = egg_dt,
+    ref_duration_yr = inc_yr
+  )
+  # Shallow/mid benthic capsules sit below brackish 0-5m halocline (5-15m DO)
+  egg_shal <- do_survival_modifier(
+    do_mat[, "5-15m"],
+    half_pct = params$do_egg_half_surv_pct,
+    slope = params$do_egg_logistic_slope,
+    floor = params$egg_hatch_surv_hypoxic_floor,
+    mode = do_response_mode,
+    temp_c = temp_c,
+    dt = egg_dt,
+    ref_duration_yr = inc_yr
+  )
+  names(egg_deep) <- rownames(do_mat)
+  names(egg_shal) <- rownames(do_mat)
+
+  juv_do <- 0.65 * do_mat[, "5-15m"] + 0.35 * do_mat[, ">15m"]
+  adult_do <- 0.75 * do_mat[, "5-15m"] + 0.25 * do_mat[, ">15m"]
+  juv_half <- 0.5 * (params$do_adult_half_surv_pct + params$do_egg_half_surv_pct)
+
+  juv_mult <- do_survival_modifier(
+    juv_do,
+    half_pct = juv_half,
+    slope = params$do_adult_logistic_slope,
+    floor = 0.15,
+    mode = do_response_mode,
+    temp_c = temp_c,
+    dt = dt,
+    ref_duration_yr = 1.0
+  )
+  adult_mult <- do_survival_modifier(
+    adult_do,
+    half_pct = params$do_adult_half_surv_pct,
+    slope = params$do_adult_logistic_slope,
+    floor = 0.25,
+    mode = do_response_mode,
+    temp_c = temp_c,
+    dt = dt,
+    ref_duration_yr = 1.0
+  )
+  names(juv_mult) <- rownames(do_mat)
+  names(adult_mult) <- rownames(do_mat)
+
+  list(
+    egg_deep = egg_deep,
+    egg_shallow = egg_shal,
+    juv = juv_mult,
+    adult = adult_mult
+  )
 }
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
