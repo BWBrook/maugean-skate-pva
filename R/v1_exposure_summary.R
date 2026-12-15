@@ -173,3 +173,30 @@ v1_exposure_support <- function(design) {
     n_equal=colSums(abs(spread-wha)<1e-10),row.names=NULL)
   list(steps=support,spreads=contrast)
 }
+
+# Compare best zone in each season for the two-layer HJ control.
+# The denominators are within-panel and within-weight. "gap" is warm
+# minus cool, preserving the larger magnitude for negative perturbations.
+v1_hj_seasons <- function(x) {
+  p <- as.matrix(x[paste0("p_",.v1_hj_units)])
+  m <- as.matrix(x[paste0("m_",.v1_hj_units)])
+  n <- x$baseline
+  stopifnot(all(p>n),all(m<n),min(m)>0)
+  best <- function(g,tag) {
+    one <- function(cols) {
+      a <- g[,cols]
+      value <- apply(a,1,max)
+      named <- apply(abs(a-value)<1e-10,1,function(z) paste(.v1_hj_zones[z],collapse="+"))
+      list(zone=named,top=value)
+    }
+    warm <- one(1:3)
+    cool <- one(4:6)
+    delta <- warm$top-cool$top
+    key <- c("component","state","juv_half","replacement","panel","mid_weight")
+    data.frame(x[key],response=tag,warm_zone=warm$zone,cool_zone=cool$zone,
+       warm=warm$top,cool=cool$top,gap=delta,
+       season=ifelse(abs(delta)<1e-10,"tie",ifelse(delta>0,"warm","cool")))
+  }
+  a <- best(5*log(p/m),"symmetric")
+  rbind(a,best(10*log(p/n),"increase"),best(10*log(n/m),"decrease"))
+}

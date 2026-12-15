@@ -1,10 +1,16 @@
 # Maugean skate PVA project state
 
-*15 December 2026 · Phase 3C.3 · historical assessment and transfer tests complete · Stage B frozen*
+*15 December 2026 · Phase 3C.3 · Stage B frozen · checking the influence of census timing*
 
 **Decision.** Retain the population and egg history. Keep management rankings and the external comparison on hold. The [monitoring assessment](docs/evidence/v1-hindcast-report.md) has limited predictive skill, and [oxygen exposure](docs/evidence/v1-oxygen/README.md) depends on which stations stand in for occupied habitat. Historical model weights cannot supply probabilities for management effects.
 
-An [independent transition review](docs/evidence/phase3c-review.md#independent-review-of-the-transition-to-individuals-and-future-exposure) identified further checks on history transfer and spatial coverage. The [exposure experiment](docs/evidence/v1-oxygen/sensitivity/README.md) identifies sensitivity to the depths and stations sampled. A short [exploratory check](docs/evidence/v1-oxygen/sensitivity/depth-design.md) will separate the warm-season result from the assumed juvenile depth weights.
+## Next decision for scientific review
+
+Which data can be made available in a form suitable for this public study? No request has gone to data custodians. Keep exact locations and original identifiers with them.
+
+1. **Survey design first.** Recover the [six years of net effort](docs/evidence/v1-survey-design.md), including zero catches, and link the size and sex of each catch. Do seasons, depths, soak times and areas overlap enough for a common comparison? If only grouped data are available, start with comparable gear and effort in shared winter and spring strata. Check support before fitting a new model.
+2. **Habitat at each stage.** Separate juvenile detections and search effort from capsule searches and condition. Include the shallows, seasonal coverage and local bottom conditions. Compare the exposures at occupied depths with the one persistent deep station in each of Swan Basin and the WHA. A higher priority for one station or intervention cannot be inferred from the current profiles.
+3. **External assessment separately.** Before any comparison, establish what population, maturity, interval and survival quantity is being reported, and record prior exposure by analyst. The archived predictions remain available for compatible quantities.
 
 ## Main findings
 
@@ -12,6 +18,7 @@ An [independent transition review](docs/evidence/phase3c-review.md#independent-r
 - **Scale and trend.** The two interpretations of the 2014 abundance estimate give non-overlapping 90% intervals for mean mature abundance. Allowing intermediate productivity levels [reduced the probability of mature decline by 13.7 percentage points](docs/evidence/v1-diagnostics/README.md). Both the productivity distribution and the treatment of the tagged animals matter.
 - **Population transfer.** The [individual replays](docs/evidence/v1-handoff/README.md) reconciled every monthly step in 3,072 runs. Both scale mappings were recovered for 1,080 archived states. A new stable population with the same total changes mature female numbers by over 10% in histories with 14.35% of the conditional weight. Preserve composition, including eggs. A replay of expectations cannot recover past demographic variance or family histories.
 - **Oxygen.** The [station experiment](docs/evidence/v1-oxygen/population.md) changes the oxygen inputs alone over 2014–23. Under a juvenile response the mature endpoint changed by −12.08 to +8.79% with six stations and the original depth layers. At the reference midpoint it fell by about 5% under either productivity setting. The original 44.8% offset bound has a specific demand denominator and spatial scale. It cannot decide a management comparison.
+- **Season and depth.** In [82,080 historical projections](docs/evidence/v1-oxygen/sensitivity/README.md), four hypotheses gave zero change in mature abundance. In the juvenile model the mid-layer response partly reflects an imposed 65% coefficient. In [3,510 additional projections](docs/evidence/v1-oxygen/sensitivity/depth-seasons.csv) the strongest response across zones remained in November–April when the depth weights were equal or reversed. The leading zone changed in 20 of 30 histories. Egg responses can change season and depth. The [source audit](docs/evidence/v1-oxygen/eggs.md) corrects the wild egg denominator. Two of the three field eggs initially classified as live were found shallower than 4 m, outside the two modelled layers.
 
 ## Evidence and safeguards
 
@@ -31,7 +38,7 @@ An [independent transition review](docs/evidence/phase3c-review.md#independent-r
 | 3C.1 | [First synthetic pilot and monthly scaffold](https://github.com/BWBrook/maugean-skate-pva/tree/b7c649e) complete |
 | 3C.1b | Revised likelihoods, recovery, power, reference calibration and methods review complete. Integrated forecast calibration and fixed controls complete |
 | 3C.2 | [Three-survey forecasts](docs/evidence/v1-forecast/) and [full-history predictions](docs/evidence/ckmr-freeze/) frozen. Results reviewed. No [external comparison](docs/evidence/ckmr-preregistration-lock.md) yet |
-| 3C.3 | [Survey support and input checks](docs/evidence/v1-survey-design.md) specified. [Individual replay](docs/evidence/v1-handoff/README.md) complete under the [recorded design](docs/evidence/v1-handoff-design.md). [Station sensitivity](docs/evidence/v1-oxygen/population.md) complete. [Exposure grid](docs/evidence/v1-oxygen/sensitivity/README.md) complete. Depth-weight check under way |
+| 3C.3 | [Survey input checks](docs/evidence/v1-survey-design.md) ready. [Individual replay](docs/evidence/v1-handoff/README.md), [station comparison](docs/evidence/v1-oxygen/population.md), [exposure and depth checks](docs/evidence/v1-oxygen/sensitivity/README.md) complete. [Timing and egg allocation](docs/evidence/v1-oxygen/sensitivity/timing-design.md) under review. V2–V3 comparisons deferred |
 | 3D | Value of information and genetics remain deferred |
 
 See the [study plan](docs/plan.md) and [reproduction guide](docs/evidence/v1-reproduction.md). The study uses public data only. Original documents, bulk simulations and local working notes remain outside Git. No manuscript or policy brief is in preparation.

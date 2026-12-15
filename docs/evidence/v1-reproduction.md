@@ -17,7 +17,7 @@ Use a single worker on Windows. The studies use separate deterministic seeds per
 
 ## One-command public check
 
-The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and five design documents against the [checksum list](v1-record-sha256.csv). It then runs 14 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer and oxygen tests. No files are downloaded.
+The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and six design documents against the [checksum list](v1-record-sha256.csv). It then runs 16 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer and oxygen tests. No files are downloaded.
 
 ```sh
 Rscript --vanilla scripts/check_public_evidence.R
@@ -25,9 +25,9 @@ Rscript --vanilla scripts/check_public_evidence.R
 
 - `--records` checks only the bytes in the listed files using base R 4.6.2. Preserve original line endings when checking out the repository.
 - `--git` also compares each digest with the blob at the listed commit. This option needs Git history. Use `--records --git` for a quick provenance check in a clone.
-- `--smoke` adds six short runs, including the compiled rank calculation. These require a C compiler and write to ignored working directories. They exercise the pipeline without reproducing the large simulations.
+- `--smoke` adds seven short runs, including the compiled rank calculation. These require a C compiler and write to ignored working directories. They exercise the pipeline without reproducing the large simulations.
 
-The checksum list was created after the experiments. The table records point to the first deposit in the forecast, training or scoring commit. The five designs are the pre-fit V1 protocol, the amended plan for the independent replication, the individual replay, the station substitutions and the exposure perturbations. Hashes can establish agreement with those files. They cannot establish who had seen the data. The dated [comparison record](ckmr-preregistration-lock.md) describes exposure and chronology. Leave the design documents and forecasts intact when appending later work.
+The checksum list was created after the experiments. The table records point to the first deposit in the forecast, training or scoring commit. The six designs are the pre-fit V1 protocol, the amended plan for the independent replication, the individual replay, the station substitutions, the exposure perturbations and the exploratory depth-weight comparison. Hashes can establish agreement with those files. They cannot establish who had seen the data. The dated [comparison record](ckmr-preregistration-lock.md) describes exposure and chronology. Leave the design documents and forecasts intact when appending later work.
 
 ## Fast checks
 
@@ -195,6 +195,8 @@ The [exposure test](v1-oxygen/sensitivity/README.md) uses the [station aggregate
 
 ```sh
 Rscript --vanilla scripts/check_v1_exposure.R
+Rscript --vanilla scripts/run_v1_depth_weights.R --check
+Rscript --vanilla scripts/plot_v1_exposure.R
 Rscript --vanilla scripts/run_v1_exposure.R --quick --workers=2
 ```
 
@@ -203,4 +205,20 @@ To repeat the 82,080 deterministic projections, use the following. The driver al
 ```sh
 Rscript --vanilla scripts/run_v1_exposure.R --workers=24
 Rscript --vanilla scripts/check_v1_exposure.R --export
+```
+
+The [exploratory control](v1-oxygen/sensitivity/depth-design.md) compares the warm and cool seasons under reversed, equal and reference depth weights. The `--check` above recalculates the comparison and replays 54 of the 3,510 endpoints. The following commands run the smaller test and the full experiment. Both check the corresponding rows of the published [depth counts](v1-oxygen/sensitivity/depth-counts.csv) and [seasonal responses](v1-oxygen/sensitivity/depth-seasons.csv). The full run writes to `outputs/v1_depth/`. Floating-point results were generated on Linux with single-threaded BLAS.
+
+```sh
+Rscript --vanilla scripts/run_v1_depth_weights.R --quick --workers=2
+Rscript --vanilla scripts/run_v1_depth_weights.R --workers=12
+```
+
+## Egg collection and effort by depth
+
+The [evidence check](v1-oxygen/eggs.md) uses only the tracked CSVs. The second command is optional. It requires the [manifest version](../../data/source-manifest.csv) of the 2020 Moreno et al. FRDC report in `data-raw/epa/` and Poppler's `pdfimages`. The chart reads must agree with the tracked tables, including the differences from the published text. Use `--export` to create missing tables. It will never overwrite an existing digitisation.
+
+```sh
+Rscript --vanilla scripts/check_v1_egg_evidence.R
+uv run --script scripts/digitise_moreno_eggs.py
 ```

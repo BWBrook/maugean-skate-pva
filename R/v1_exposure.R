@@ -123,3 +123,38 @@ v1_exposure_endpoint <- function(ctx,k,at) {
   stopifnot(is.finite(m),m>0,all(init>0))
   c(unname(1000*m/init["free"]),unname(init))
 }
+
+# Exploratory control (depth-design.md). Give both layers the same
+# physical perturbation, then feed HJ the appropriate pair. Swapping
+# the two layers is exactly equivalent to reversing the two weights.
+.v1_hj_zones <- c("TH","SB","WHA")
+.v1_hj_units <- c(paste0(.v1_hj_zones,"_warm"),paste0(.v1_hj_zones,"_cool"))
+
+v1_hj_depth <- function(ctx,k,a,at,w) {
+  stopifnot(k$hyp=="HJ",k$move==0,k$excess==0,k$pulse==1,is.na(k$egg_half),
+            w %in% c(.35,.50,.65),nrow(a)==120L)
+  warm <- ctx$forcing$month[at] %in% c(11,12,1:4)
+  # Keep the spin-up dosage identical in every background and weight.
+  evaluate <- function(j,d) {
+    z <- a
+    if (d!=0) {
+      use <- if (j<=3L) warm else !warm
+      area <- (j-1L)%%3L+1L
+      z[use,area,] <- z[use,area,]+d
+      stopifnot(min(z)>=0,max(z)<=100,sum(abs(z-a)>0)==120L)
+    }
+    avg <- w*z[,,1]+(1-w)*z[,,2]
+    x <- ctx
+    x$mid[at,] <- if (w==.50) avg else if (w==.35) z[,,2] else z[,,1]
+    x$deep[at,] <- if (w==.50) avg else if (w==.35) z[,,1] else z[,,2]
+    stopifnot(max(abs(.65*x$mid[at,]+.35*x$deep[at,]-avg))<1e-12)
+    h <- v1_project(x,juv_half=k$juv_half,trace=TRUE)$history
+    init <- h[at[1]-1L,]
+    c(endpoint=unname(1000*h[tail(at,1),"mat"]/init["free"]),init)
+  }
+  mat <- cbind(evaluate(1,0),vapply(1:6,evaluate,numeric(7),d=2),
+               vapply(1:6,evaluate,numeric(7),d=-2))
+  stopifnot(max(abs(mat[-1,]-mat[-1,1]))==0)
+  colnames(mat) <- c("baseline",paste0("p_",.v1_hj_units),paste0("m_",.v1_hj_units))
+  list(y=mat[1,],init=mat[-1,1])
+}

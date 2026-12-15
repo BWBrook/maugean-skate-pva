@@ -8,6 +8,8 @@ The tracked CSVs are sufficient to run the model and its checks. The [historical
 
 [vital-rates.csv](vital-rates.csv) contains both sexes at ages 0–13. Terminal survival and uncapped survival have separate columns. The static reproductive benchmarks use 24 eggs, hatch probability 0.55 and breeding probability 0.85. [Schedule builders](../R/parameters.R) resolve current parameters before constructing maturity, survival and reproduction. Matching productivity across archetypes requires an explicit choice.
 
+The [egg evidence correction](../docs/evidence/v1-oxygen/eggs.md) qualifies the short note for `egg_hatch_surv_benign`. Moreno et al. (2020) reported 41% from 51 assessed cases. Only three of seven eggs initially classified as live came from wild collection. The remaining four were laid in captivity. The study gives no direct estimate of survival over a full incubation at a specified oxygen exposure. The parameter table used for the forecasts remains byte-identical to the original.
+
 ## Survey and tag data
 
 | File | Source and interpretation |
