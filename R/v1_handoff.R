@@ -14,6 +14,19 @@ v1_history_key <- function(hyp, replacement, window, egg_half=NA_real_,
              juv_half=juv_half,excess=excess,move=move,pulse=pulse)
 }
 
+# Defaults are useful when constructing a test case. Every stored record
+# must state its parameters explicitly, including nulls for inactive rates.
+v1_key_from_record <- function(row) {
+  fields <- names(formals(v1_history_key))
+  meta <- c("case","start","calendar","component","mapping","state",
+            "prior","posterior","survey",.v1_targets)
+  if (!is.list(row) || is.null(names(row)) || anyDuplicated(names(row)) ||
+      !all(fields %in% names(row)) || any(!names(row) %in% c(fields,meta)) ||
+      any(lengths(row)!=1L))
+    stop("Incomplete, duplicate or unknown biological state fields",call.=FALSE)
+  do.call(v1_history_key,as.list(row[fields]))
+}
+
 v1_handoff_cases <- function(ctx) {
   hyp <- c("H0","H0","HE","HJ","HA","HA","HA","HM","HX","HX","HE","HJ")
   yr <- c(rep(2018,10),2024,2024)
@@ -39,7 +52,7 @@ v1_handoff_cases <- function(ctx) {
 # numbers at age. Add a row for each patch in every other month, with
 # zero weight for the denominator of the original abundance estimate.
 v1_handoff_history <- function(ctx, key) {
-  z <- do.call(v1_history_key,as.list(key[intersect(names(key),names(formals(v1_history_key)))]))
+  z <- v1_key_from_record(key)
   x <- if (z$replacement==1L) v1_replacement(ctx) else ctx
   stopifnot(is.null(x$acute_tl),is.null(x$gill_tl),nrow(z)==1L)
   dates <- x$forcing$dates

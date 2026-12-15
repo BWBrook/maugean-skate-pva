@@ -4,7 +4,7 @@
 
 **Decision.** Retain the population and egg history. Keep management rankings and the external comparison on hold. The [monitoring assessment](docs/evidence/v1-hindcast-report.md) has limited predictive skill, and [oxygen exposure](docs/evidence/v1-oxygen/README.md) depends on which stations stand in for occupied habitat. Historical model weights cannot supply probabilities for management effects.
 
-An [independent transition review](docs/evidence/phase3c-review.md#independent-review-of-the-transition-to-individuals-and-future-exposure) identified further checks on history transfer and spatial coverage. The [next analysis](docs/evidence/v1-oxygen/exposure-design.md) varies measured exposure in the historical model. It will be reported separately from the locked studies.
+An [independent transition review](docs/evidence/phase3c-review.md#independent-review-of-the-transition-to-individuals-and-future-exposure) identified further checks on history transfer and spatial coverage. The [exposure experiment](docs/evidence/v1-oxygen/sensitivity/README.md) identifies sensitivity to the depths and stations sampled. A short [exploratory check](docs/evidence/v1-oxygen/sensitivity/depth-design.md) will separate the warm-season result from the assumed juvenile depth weights.
 
 ## Main findings
 
@@ -31,7 +31,7 @@ An [independent transition review](docs/evidence/phase3c-review.md#independent-r
 | 3C.1 | [First synthetic pilot and monthly scaffold](https://github.com/BWBrook/maugean-skate-pva/tree/b7c649e) complete |
 | 3C.1b | Revised likelihoods, recovery, power, reference calibration and methods review complete. Integrated forecast calibration and fixed controls complete |
 | 3C.2 | [Three-survey forecasts](docs/evidence/v1-forecast/) and [full-history predictions](docs/evidence/ckmr-freeze/) frozen. Results reviewed. No [external comparison](docs/evidence/ckmr-preregistration-lock.md) yet |
-| 3C.3 | [Survey support and input checks](docs/evidence/v1-survey-design.md) specified. [Individual replay](docs/evidence/v1-handoff/README.md) complete under the [recorded design](docs/evidence/v1-handoff-design.md). [Station sensitivity](docs/evidence/v1-oxygen/population.md) complete. Follow-up checks under way |
+| 3C.3 | [Survey support and input checks](docs/evidence/v1-survey-design.md) specified. [Individual replay](docs/evidence/v1-handoff/README.md) complete under the [recorded design](docs/evidence/v1-handoff-design.md). [Station sensitivity](docs/evidence/v1-oxygen/population.md) complete. [Exposure grid](docs/evidence/v1-oxygen/sensitivity/README.md) complete. Depth-weight check under way |
 | 3D | Value of information and genetics remain deferred |
 
 See the [study plan](docs/plan.md) and [reproduction guide](docs/evidence/v1-reproduction.md). The study uses public data only. Original documents, bulk simulations and local working notes remain outside Git. No manuscript or policy brief is in preparation.

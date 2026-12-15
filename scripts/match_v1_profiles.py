@@ -97,6 +97,43 @@ def all_stations(raw, days):
     return stats.reset_index().assign(band="available", period="day")
 
 
+def support_panels(raw, stations):
+    """Separate station weighting, daily pairing and the fixed-site filter."""
+    sample = raw[(raw.year >= 2014) & (raw.depth_m > 5)]
+    by = ["date", "zone", "canonical_site", "depth_stratum"]
+    cast = sample.groupby(by).do_pct.median().unstack()
+    cast = cast.rename(columns={"5-15m": "mid_pct", ">15m": "deep_pct"}).reset_index()
+    cast["period"] = cast.date.dt.to_period("M").dt.start_time
+    fields = ["mid_pct", "deep_pct"]
+
+    def aggregate(frame, panel, pooled=False):
+        if not pooled:
+            frame = frame.groupby(["period", "zone", "canonical_site"])[fields].median().reset_index()
+        grouped = frame.groupby(["period", "zone"])[fields]
+        n = grouped.count().rename(columns={"mid_pct": "n_mid", "deep_pct": "n_deep"})
+        out = pd.concat([grouped.median(), n], axis=1).reset_index().rename(columns={"period": "date"})
+        assert out[fields].notna().all().all() and out.date.nunique() == 120
+        assert out.groupby("zone").size().eq(120).all()
+        return out.assign(panel=panel)
+
+    paired = cast.dropna(subset=fields)
+    sites = stations.index[stations.max_depth_m >= 21]
+    complete = paired[paired.canonical_site.isin(sites)]
+    table = sorted(stations.loc[sites].query("zone == 'MH_TableHead'").index,
+                   key=lambda code: int(code.split("MH")[1]))
+    assert len(table) == 4
+    panels = [aggregate(cast, "pooled", pooled=True),
+              aggregate(cast, "station"), aggregate(paired, "paired"),
+              aggregate(complete, "fixed")]
+    for i, site in enumerate(table, 1):
+        panels.append(aggregate(complete[complete.canonical_site == site], f"th{i}"))
+    support = pd.concat(panels, ignore_index=True)
+    assert len(support) == 1920 and not support.duplicated(["panel", "date", "zone"]).any()
+    print("Available station months per layer")
+    print(support.groupby(["panel", "zone"])[["n_mid", "n_deep"]].sum())
+    return support
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--export", action="store_true")
@@ -107,13 +144,16 @@ def main():
     days = result[result.period == "day"].date.unique()
     result = pd.concat([result, all_stations(raw, days)], ignore_index=True)
     assert np.isfinite(result[["mid_pct", "deep_pct"]]).all().all()
-    output = result.to_csv(index=False, date_format="%Y-%m-%d", float_format="%.6f")
-    path = OUT / "matched-profiles.csv"
-    if args.export:
-        OUT.mkdir(exist_ok=True, parents=True)
-        path.write_text(output)
-    if path.exists():
-        assert output == path.read_text(), "Matched profiles differ from the published results"
+    support = support_panels(raw, stations)
+    for frame, name in [(result, "matched-profiles"), (support, "sampling-support")]:
+        output = frame.to_csv(index=False, date_format="%Y-%m-%d", float_format="%.6f")
+        path = OUT / f"{name}.csv"
+        if args.export:
+            OUT.mkdir(exist_ok=True, parents=True)
+            if not path.exists():
+                path.write_text(output)
+        if not path.exists() or output != path.read_text():
+            raise ValueError(f"Missing or changed public table for {name}")
 
 
 if __name__ == "__main__":

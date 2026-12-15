@@ -17,7 +17,7 @@ Use a single worker on Windows. The studies use separate deterministic seeds per
 
 ## One-command public check
 
-The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and four design documents against the [checksum list](v1-record-sha256.csv). It then runs 12 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer and oxygen tests. No files are downloaded.
+The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and five design documents against the [checksum list](v1-record-sha256.csv). It then runs 14 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer and oxygen tests. No files are downloaded.
 
 ```sh
 Rscript --vanilla scripts/check_public_evidence.R
@@ -25,9 +25,9 @@ Rscript --vanilla scripts/check_public_evidence.R
 
 - `--records` checks only the bytes in the listed files using base R 4.6.2. Preserve original line endings when checking out the repository.
 - `--git` also compares each digest with the blob at the listed commit. This option needs Git history. Use `--records --git` for a quick provenance check in a clone.
-- `--smoke` adds five short runs, including the compiled rank calculation. These require a C compiler and write to ignored working directories. They exercise the pipeline without reproducing the large simulations.
+- `--smoke` adds six short runs, including the compiled rank calculation. These require a C compiler and write to ignored working directories. They exercise the pipeline without reproducing the large simulations.
 
-The checksum list was created after the experiments. The table records point to the first deposit in the forecast, training or scoring commit. The four designs are the pre-fit V1 protocol, the amended plan for the independent replication, the individual replay and the station substitutions. Hashes can establish agreement with those files. They cannot establish who had seen the data. The dated [comparison record](ckmr-preregistration-lock.md) describes exposure and chronology. Leave the design documents and forecasts intact when appending later work.
+The checksum list was created after the experiments. The table records point to the first deposit in the forecast, training or scoring commit. The five designs are the pre-fit V1 protocol, the amended plan for the independent replication, the individual replay, the station substitutions and the exposure perturbations. Hashes can establish agreement with those files. They cannot establish who had seen the data. The dated [comparison record](ckmr-preregistration-lock.md) describes exposure and chronology. Leave the design documents and forecasts intact when appending later work.
 
 ## Fast checks
 
@@ -156,14 +156,15 @@ Rscript --vanilla scripts/summarise_v1_handoff.R --export
 
 ## Oxygen sampling and physical checks
 
-Run the [oxygen checks](v1-oxygen/README.md) and regenerate the figure with the tracked tables. The test reads the matched profiles, runs the four synthetic structures, solves the equilibrium cases and recalculates the statistics. Add `--export` to the R check only to replace the six derived CSVs.
+Run the [oxygen checks](v1-oxygen/README.md) and regenerate the figure with the tracked tables. The test reads the matched profiles, runs the four synthetic structures, solves the equilibrium cases and recalculates the statistics. Adding `--export` to these two checks overwrites the six initial derived CSVs and the physical scope table respectively.
 
 ```sh
 Rscript --vanilla scripts/check_v1_oxygen.R
+Rscript --vanilla scripts/check_v1_physical_scope.R
 Rscript --vanilla scripts/plot_v1_oxygen.R
 ```
 
-For a separate check against the original August 2024 sonde workbook, place the [manifest version](../../data/source-manifest.csv) in `data-raw/epa/` as described in the [data guide](../../data/README.md). The command verifies the workbook and reconstructs the matched site aggregates. Use `--export` to regenerate the matched table. Individual readings and the workbook stay outside Git.
+For a separate check against the original August 2024 sonde workbook, place the [manifest version](../../data/source-manifest.csv) in `data-raw/epa/` as described in the [data guide](../../data/README.md). The command verifies the workbook and reconstructs the matched site aggregates. Use `--export` to create missing matched and sampling tables. Existing tables must agree byte for byte. Individual readings and the workbook stay outside Git.
 
 ```sh
 uv run --script scripts/match_v1_profiles.py
@@ -186,4 +187,20 @@ For the full deterministic experiment and the subsequent exploratory zone compar
 Rscript --vanilla scripts/run_v1_oxygen_population.R --workers=18
 Rscript --vanilla scripts/run_v1_zone_diagnostic.R --workers=8
 Rscript --vanilla scripts/summarise_v1_oxygen_population.R --export
+```
+
+## Exposure by zone, season and layer
+
+The [exposure test](v1-oxygen/sensitivity/README.md) uses the [station aggregates](v1-oxygen/sampling-support.csv) as well as the paired depth profiles. The verification recalculates all summaries directly from the four compact endpoint matrices. It does not require the private working directories.
+
+```sh
+Rscript --vanilla scripts/check_v1_exposure.R
+Rscript --vanilla scripts/run_v1_exposure.R --quick --workers=2
+```
+
+To repeat the 82,080 deterministic projections, use the following. The driver also verifies the earlier three backgrounds, calendar alignment, independent serial repeats, null responses and the sign of the imposed changes. The export reads `outputs/v1_exposure/`. It only creates missing public files and checks any that already exist.
+
+```sh
+Rscript --vanilla scripts/run_v1_exposure.R --workers=24
+Rscript --vanilla scripts/check_v1_exposure.R --export
 ```

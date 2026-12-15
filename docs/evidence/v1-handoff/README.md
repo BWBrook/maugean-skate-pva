@@ -2,7 +2,7 @@
 
 *15 December 2026 · Phase 3C.3 · [design recorded before the experiment](../v1-handoff-design.md)*
 
-**Keep the population history.** A fresh stable population of the same size can change the number of mature females by a fifth before any intervention takes place. We can instead start the individual model with the animals and eggs implied by each history. All 3,072 one-year replays reconciled. The largest difference between observed and expected means was 2.69 Monte Carlo standard errors.
+**Population composition matters at the transition.** A stable restart reduces the weighted mean number of mature females by 2.6%. The largest reduction on the grid is 20.4%. Retain an explicit stable-start sensitivity alongside the conditional historical states. Neither starting distribution has been observed directly. All 3,072 one-year replays reconciled. The largest difference between observed and expected means was 2.69 Monte Carlo standard errors.
 
 ## What would a fresh start change?
 
@@ -29,6 +29,14 @@ The [replay](../../../scripts/run_v1_handoff.R) used [12 combinations](design.cs
 - Each run reconciled free swimmers and capsules through all 12 monthly steps, including the first transfer. Bathurst remained empty. Repeating the first replicate of every case serially reproduced all recorded values from the parallel runs.
 
 The [integer outputs](replicates.csv) record six quantities at months 4, 7 and 12 plus surviving marked adults, eggs laid and hatches at month 12. The [252 comparisons](summary.csv) use the between-run standard deviation divided by 16 as the Monte Carlo SE. The largest standardised discrepancy was for WHA abundance after a year at replacement under H0, mean 619.30 ± 1.64 against 623.72. The largest proportional error was 0.973% in remaining eggs. The largest absolute error for marked survivors was 0.91 animal. No discrepancy exceeded the predeclared 4.5 SE investigation threshold. These correlated checks concern expected counts over one year.
+
+## Follow-up to independent review
+
+The [state reader](../../../R/v1_handoff.R) now requires every active and inactive biological field. It rejects unknown, duplicated, missing and renamed columns. Previously a missing excess mortality, movement or pulse field could have received a default. All 2,160 archived rows contained the complete inputs and returned their stated values. The [expanded checks](../../../scripts/check_v1_handoff.R) exercise each omission and independently propagate already mature animals, adding newly mature survivors at each birthday. They agree with the reconstruction in every sex, age and zone cell across 254 months in all 12 cases and with the pooled November female and total mature counts for 2014–24. Maximum discrepancy was below $6\times 10^{-17}$ per initial free swimmer. A deliberate error shifting female mass between zones without changing pooled abundance failed the check.
+
+The replay from 1 November 2018 uses January–April 2019 for the four-month event (steps 3–6), January–July for seven months (3–9) and November 2018–October 2019 for twelve months (1–12). The short windows split the log survival loss equally over months. The last one uses the days in each month divided by 365. They differ in origin and exposure weighting as well as duration. Months 4 and 7 are process checkpoints and do not mark the ends of the two short events. The excess acts on every animal aged at least 48 months across all zones, independently of the oxygen profiles. The replays verify implementation of those assumptions.
+
+The final state uses the [monthly inputs](../../../data/historical-forcing-monthly-2011-2025.csv) through December 2025. From August 2024 on, the two relevant layers comprise [34 direct EPA cells in the WHA and 68 converted BEMP cells in Table Head and Swan Basin](../../../scripts/check_v1_physical_scope.R). The earlier direct sonde series ends in July 2024. The [historical audit](../v1-historical-data.md) and [conversion sensitivity](../v1-diagnostics/oxygen-conversion.csv) give the distinction.
 
 ## Limits of the transfer
 

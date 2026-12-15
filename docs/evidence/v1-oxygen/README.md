@@ -25,7 +25,7 @@ Across the three zone pairs, count a reversal if the differences have opposite s
 | Same six, 10 and 20 m, each ±1 m | 58 | 127 | 5 | 3 | 5.55 |
 | Same six, 10 and 25 m, each ±1 m | 58 | 131 | 3 | 2 | 6.62 |
 
-Matching stations explains much of the apparent disagreement on those dates. The contrast ratio remains restrictive. A median absolute residual above five points could reflect genuine spatial structure, sampling, or both. A station median on one day is an imperfect measure of exposure over a month. The 58 days disproportionately represent later years. Using all 121 months with complete broad-layer coverage of the six stations, 10 had large reversals, compared with 48 for the original summaries on those months. None of these contrasts establishes which sites skates or eggs occupied.
+Matching stations explains much of the apparent disagreement on those dates. The contrast ratio remains restrictive. Matching both layers on a single cast can itself reduce reversals. A median absolute residual above five points could reflect genuine spatial structure, sampling, or both. A station median on one day is an imperfect measure of exposure over a month. The 58 days disproportionately represent later years. Using all 121 months with complete broad-layer coverage of the six stations, 10 had large reversals, compared with 48 for the original summaries on those months. None of these contrasts establishes which sites skates or eggs occupied.
 
 ## 2. Does the choice affect a biological prediction?
 
@@ -37,9 +37,9 @@ The six-station broad panel covers December 2013 to December 2023 without a mont
 | Swan Basin | 46.72 → 47.06% | 0.995 → 0.998 |
 | WHA | 35.67 → 30.60% | 0.958 → 0.896 |
 
-The [115 overlapping windows per zone](hatch.csv) all give lower hatch probability in the WHA after matching. Varying the assumed deep share from 15% to 85% gives mean WHA differences of −4.30 to −5.85 points. A second spatial comparison keeps the original arithmetic mean in each month and layer and finds the closest field in squared error satisfying the 0.75 contrast rule and saturation bounds. Across the three zones with equal weight, the mean signed difference in hatching is −0.013 points, yet the mean absolute difference is 1.47 points. Local errors can cancel. This projection isolates one constraint of the equations. It is not a fitted O4 trajectory.
+The [115 overlapping windows per zone](hatch.csv) all give lower hatch probability in the WHA after matching. Varying the assumed deep share from 15% to 85% gives mean WHA differences of −4.30 to −5.85 points. A second spatial comparison keeps the original arithmetic mean in each month and layer and finds the closest field in squared error satisfying the 0.75 contrast rule and saturation bounds. Across the three zones with equal weight, the mean signed difference in hatching is −0.013 points, yet the mean absolute difference is 1.47 points. Local errors can cancel. This projection isolates one constraint of the equations. It can retain persistent spatial differences through time, whereas the simulator uses fixed loadings on zero-mean anomalies. A small effect of the isolated ratio cannot validate the full O4 process.
 
-The [sensitivity table](dose-summary.csv) includes the fixed depth bands and 110 complete juvenile windows per zone for the broad panel. July 2019 is missing from the monthly 25 m comparison, so every window crossing it is excluded on both sides. Windows share many months. Their number gives coverage, not independent replication. Biological curves remain assumptions, and using a single deep WHA station could itself misrepresent the zone. In the [population experiment](population.md), changing only the station panel reduced expected mature numbers by about 5% over ten years with the reference juvenile response. Other responses gave different results.
+The [sensitivity table](dose-summary.csv) includes the fixed depth bands and 110 complete juvenile windows per zone for the broad panel. July 2019 is missing from the monthly 25 m comparison, so every window crossing it is excluded on both sides. Windows share many months. Their number gives coverage, not independent replication. Biological curves remain assumptions, and using a single deep WHA station could itself misrepresent the zone. In the [population experiment](population.md), switching to paired profiles at six stations reduced expected mature numbers by about 5% over ten years with the reference juvenile response. Other responses gave different results. The [layer and season analysis](sensitivity/README.md) separates changes in station weighting, depth pairing and station choice.
 
 ## 3. Two corrections to the physical interpretation
 
@@ -47,7 +47,7 @@ The [sensitivity table](dose-summary.csv) includes the fixed depth bands and 110
 
 $$f=0.70 wq/(1+0.25q), \qquad f_z=f\,p_z/v_z.$$
 
-Here $p_z$ and $v_z$ denote the stipulated plume and volume shares. The [earlier 44.8% ceiling](../v0-verification-report.md#environmental-coupling) applies to the whole deep volume for $I=D$. Default plume shares are 70/15/15, versus assumed volumes of 55/25/20. The most favourable combination in the table uses $\eta=1$ and $w=0.80$. Injection is fixed at 10.3 tonnes per day.
+Here $p_z$ and $v_z$ denote the stipulated plume and volume shares. The [earlier 44.8% ceiling](../v0-verification-report.md#environmental-coupling) applies to the whole deep volume for $I=D$. For this arithmetic the 0.75 factor is treated as independent retention. Its interpretation is revisited below. Default plume shares are 70/15/15, versus assumed volumes of 55/25/20. The most favourable combination in the table uses $\eta=1$ and $w=0.80$. Injection is fixed at 10.3 tonnes per day.
 
 | Demand basis (t/day) | Efficiency and overlap | Basin | Table Head | Swan Basin | WHA |
 |---|---|---:|---:|---:|---:|
@@ -59,5 +59,25 @@ Here $p_z$ and $v_z$ denote the stipulated plume and volume shares. The [earlier
 The [12 equilibrium checks](offset.csv) hold temperature, recharge and sediment state constant. They recover the local fractions independently as half the ratio of the deep saturation increment from injection to that from a 50% load cut. This agrees with the expression above within $1.4\times10^{-13}$ for O3 and for O4 with recharge open and closed. Direct supply has no mid-layer effect in those equations. The earlier inference of universal dominance by a 50% cut was incorrect. The accounting bases differ. The table tests model algebra and yields no biological ranking.
 
 **The conserved deep inventory and local exposures are different quantities.** In one controlled O4 step, increasing only the basin anomaly by one standard unit raises the volume-weighted deep exposure from 27.34 to 34.83% saturation. The [transport inventory](inventory.csv) remains 1,488.64 tonnes in both cases. Reading the second field as a bulk concentration would imply about 408 extra tonnes outside that budget. The extra terms currently describe stochastic exposure departures applied after transport. If interpreted as changes in bulk water, they would require matching fluxes. If interpreted as local habitat variation, they need support from local records including the [logger discrepancies](../v1-historical-data.md).
+
+## 4. What else changes when the demand assumption changes?
+
+The [follow-up tests](../../../scripts/check_v1_physical_scope.R) answer a question raised in [independent review](../phase3c-review.md#independent-review-of-the-transition-to-individuals-and-future-exposure). The O4 mixing rate is set from
+
+$k_{\rm mix} = \frac{D}{M_{\rm sat}\,\alpha (C_{\rm pre}-C_{\rm degraded})/100}.$
+
+At 15°C the assumed deep volume holds 5,444.26 tonnes at saturation. The reference farm-attributable drop is $0.70(55-28)=18.9$ saturation points. Thus changing $D$ also changes mixing. Two runs starting at different inventories under otherwise identical conditions recover the [following times and responses](physical-scope.csv). The gains are changes in deep saturation points at equilibrium after halving the assumed source demand.
+
+| Assumed demand (t/day) | Closed relaxation (days) | Gain, closed | Open relaxation (days) | Gain, open |
+|---|---:|---:|---:|---:|
+| 10.30 | 99.90 | 9.45 | 35.70 | 3.38 |
+| 4.85 | 212.16 | 9.45 | 44.03 | 1.96 |
+
+With recharge closed the imposed drop fixes the equilibrium response to a fractional reduction under either demand assumption. With recharge open the additional rate of 0.018 per day changes the response. Independent evidence on exchange or tracer residence time would be needed to separate the loading and mixing assumptions. Neither the two demand definitions nor the imposed mixing times are interchangeable estimates of the same process.
+
+Two further qualifications matter for the interpretation of section 3.
+
+- The [parameter table](../../../data/parameter-evidence.csv) describes 0.75 as an **aggregate O1 efficiency**. O3 and O4 also impose a microbial loss, a diminishing return and a habitat overlap. Applying 0.75 without a separate physical definition could count losses twice. The legacy cases check the implemented equations. With the extra retention term set to one and only the explicit losses at overlap 0.35, the basin ratio at equal injection and demand rises from 15.47% to 19.60%. Neither value has been validated as habitat benefit.
+- The ratio can exceed one locally. At 14 t/day injection, 4.85 t/day reference demand, unit retention and overlap 0.80, the Table Head flux ratio reaches 1.195. O3 caps the modelled load reduction at 1. O4 retains the extra oxygen while its physical bounds permit. Neither supplies oxygen directly to the mid-layer in this model. In contrast, a load change affects both layers. Any comparison would inherit that asymmetry before applying egg or juvenile responses.
 
 [Reproduction](../v1-reproduction.md) · [Executable checks](../../../scripts/check_v1_oxygen.R) · [Oxygen source and site definitions](../../../data/README.md)

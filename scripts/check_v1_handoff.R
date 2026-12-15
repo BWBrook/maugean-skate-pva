@@ -95,3 +95,89 @@ for (i in c(1L,3L,8L,10L)) {
   }
 }
 cat("Boundary, rounding, dated inputs and eight replicated November starts passed.\n")
+
+# Additional checks after review. Every archived row has to declare all
+# biological fields, even if a field is inactive under this mechanism.
+archive <- read.csv("docs/evidence/ckmr-freeze/state-probabilities.csv")
+keys <- names(formals(v1_history_key))
+stopifnot(nrow(archive)==2160L)
+for (i in seq_len(nrow(archive))) {
+  r <- archive[i,]
+  k <- v1_key_from_record(r)
+  stopifnot(isTRUE(all.equal(r[keys],k,check.attributes=FALSE)))
+}
+for (key in keys) {
+  expect_error(v1_key_from_record(cases[5,setdiff(names(cases),key)]),"state fields")
+  r <- cases[5,]
+  names(r)[match(key,names(r))] <- "renamed"
+  expect_error(v1_key_from_record(r),"state fields")
+}
+expect_error(v1_key_from_record(transform(cases[1,],unused_rate=1)),"state fields")
+expect_error(v1_key_from_record(cases[1:2,]),"state fields")
+expect_error(v1_key_from_record(c(as.list(cases[1,]),list(move=0))),"state fields")
+
+# Propagate previously mature animals explicitly. At each monthly
+# birthday mature a fraction of the remaining animals of that sex. Also
+# compare the independent November female totals against V1's annual
+# mature-female ledger, which is only available for all zones together.
+check_mature <- function(h) {
+  x <- h$ctx
+  m <- x$mat0
+  old <- which(x$age < x$n-1L)
+  young <- x$age<48L
+  birth <- which(x$age>0 & x$age%%12==0L)
+  agezero <- which(x$age==0L)
+  by_sex <- list(F=x$sex=="F",M=x$sex=="M")
+  path <- v1_handoff_path(h,seq_along(h$dates))
+  err <- 0
+  years <- integer()
+  for (i in seq_along(path)) {
+    u <- path[[i]]
+    rate <- x$surv*u$adult_mult
+    rate[,young] <- x$surv[,young]*c(u$juv_surv_th,u$juv_surv_sb,u$juv_surv_wha)
+    m[,old+1L] <- t(u$transition)%*%(m[,old]*rate[,old])
+    m[,agezero] <- 0
+    fish <- h$p$visits[3L*i-2:0,]
+    eligible <- fish[,birth]-m[,birth]
+    stopifnot(min(eligible)> -1e-10)
+    m[,birth] <- m[,birth]+sweep(eligible,2,x$mat_haz[birth],"*")
+    counter <- sweep(fish,2,h$mature,"*")
+    err <- max(err,abs(m-counter))
+    for (s in by_sex)
+      err <- max(err,abs(rowSums(m[,s])-rowSums(counter[,s])))
+    # Values at the end of October are the 1 November census.
+    yr <- x$forcing$year[i]
+    if (x$forcing$month[i]==10L && yr %in% 2014:2024) {
+      yr_label <- as.character(yr)
+      err <- max(err,abs(sum(m[,by_sex$F])-h$p$annual[yr_label,"female"]),
+                       abs(sum(m)-h$p$annual[yr_label,"mature"]))
+      years <- c(years,yr)
+    }
+  }
+  stopifnot(identical(years,2014:2024),err<1e-10)
+  err
+}
+errors <- vapply(seq_len(nrow(cases)),function(i) {
+  h <- v1_handoff_history(ctx,cases[i,])
+  if (h$key$hyp %in% c("HA","HX")) {
+    dates <- seq(as.Date("2018-11-01"),by="month",length.out=13)
+    idx <- match(dates[1:12],h$dates)
+    gill <- (1-h$ctx$forcing$gillnet_mort_annual[idx])^(1/12)
+    mult <- vapply(v1_handoff_path(h,idx),"[[",numeric(1),"adult_mult")
+    dose <- switch(as.character(h$key$window),
+        "4"=c(0,0,rep(.25,4),rep(0,6)),
+        "7"=c(0,0,rep(1/7,7),rep(0,3)),
+        "12"=as.numeric(diff(dates))/365)
+    stopifnot(abs(sum(dose)-1)<1e-12,
+              max(abs(mult/gill-(1-h$key$excess)^dose))<1e-12)
+  }
+  check_mature(h)
+},numeric(1))
+bad <- v1_handoff_history(ctx,cases[8,])
+# Swap mature fractions across zones by moving a little recorded female
+# mass between two zones within an age. Pooled totals alone do not change.
+j <- which(bad$ctx$sex=="F" & bad$ctx$age==60L)
+bad$p$visits[1:2,j] <- bad$p$visits[1:2,j]+c(1,-1)*1e-6
+expect_error(check_mature(bad))
+cat("Checked all 2160 state rows, event timing and monthly maturity by sex and zone. Max error",
+    format(max(errors),digits=3),"\n")

@@ -2,9 +2,9 @@
 
 ## Monitoring assessment
 
+- [How habitat assumptions affect the apparent importance of oxygen measurements](v1-oxygen/sensitivity/README.md)
 - [Monitoring station support, oxygen contrasts and compartment checks](v1-oxygen/README.md) and their [population consequences](v1-oxygen/population.md)
 - [Transition to individuals, living eggs and consequences of a stable restart](v1-handoff/README.md) and [prospective design for the test](v1-handoff-design.md)
-
 - [Six surveys, conditional forecasts and implications](v1-hindcast-report.md)
 - [Forecasts before scoring](v1-forecast/README.md), [scores and refitted tests](v1-hindcast/README.md) and [Stage B forecasts](ckmr-freeze/README.md)
 - [Post-lock experiments](v1-review-experiments.md), [diagnostic tables](v1-diagnostics/README.md) and [next survey analysis](v1-survey-design.md)
