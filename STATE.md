@@ -1,8 +1,10 @@
 # Maugean skate PVA project state
 
-*15 December 2026 · Phase 3C.2 · forecast lock*
+*15 December 2026 · Phase 3C.2 · Stage B prediction lock*
 
-The [pre-fit protocol](docs/evidence/v1-conditional-protocol.md) was fixed at [6ffd1ae](https://github.com/BWBrook/maugean-skate-pva/commit/6ffd1ae9d8f02f767a15b202fc7621f6f9b40a07). The [forecast record](docs/evidence/v1-forecast/README.md) uses three monitoring years and the dated tags. The 2023–25 surveys were physically absent from this fit. Assessment follows this commit. The six published surveys were examined in developing the study, so the later block will be a retrospective check. The three external CKMR estimates remain unseen and their [input rows](data/historical-auxiliary-targets.csv) remain empty.
+The [pre-fit protocol](docs/evidence/v1-conditional-protocol.md) was fixed at [6ffd1ae](https://github.com/BWBrook/maugean-skate-pva/commit/6ffd1ae9d8f02f767a15b202fc7621f6f9b40a07). The [forecast record](docs/evidence/v1-forecast/README.md) uses three monitoring years and the dated tags. The 2023–25 surveys were physically absent from this fit. The [monitoring assessment](docs/evidence/v1-hindcast/README.md) scores the later block retrospectively. The [Stage B archive](docs/evidence/ckmr-freeze/README.md) preserves predictions under all seven hypotheses and the mixture. The three external CKMR estimates remain unseen and their [input rows](data/historical-auxiliary-targets.csv) remain empty.
+
+**Decision.** The constant-rate comparator assigned the greatest probability to the three observed counts. All seven hypotheses failed the predeclared fixed reference check. Two pass under a longer event window or more survey variation. The alternative meanings of the 2014 population scale give non-overlapping 90% intervals for mean mature abundance. Hold management ranking and external unblinding for scientific review.
 
 ## Current evidence
 
@@ -20,7 +22,7 @@ The [pre-fit protocol](docs/evidence/v1-conditional-protocol.md) was fixed at [6
 | 3A–3B.1 | Annual and monthly prototypes, accounting, common random numbers, oxygen compartments and historical data assembly complete |
 | 3C.1 | [First synthetic pilot and monthly scaffold](https://github.com/BWBrook/maugean-skate-pva/tree/b7c649e) complete |
 | 3C.1b | Revised likelihoods, recovery, power, reference calibration and methods review complete. Independent integrated forecast calibration in progress |
-| 3C.2 | [Three-survey forecasts](docs/evidence/v1-forecast/) frozen. Next, evaluate 2023–25 and lock full-history predictions before any [external comparison](docs/evidence/ckmr-preregistration-lock.md) |
+| 3C.2 | [Three-survey forecasts](docs/evidence/v1-forecast/) and [full-history predictions](docs/evidence/ckmr-freeze/) frozen. Review before any [external comparison](docs/evidence/ckmr-preregistration-lock.md) |
 | 3C.3 and 3D | Management comparisons, value of information and genetics deferred. Conditional monitoring weights cannot be used directly as intervention weights |
 
 See the [study plan](docs/plan.md) and [reproduction guide](docs/evidence/v1-reproduction.md). The study uses public data only. Original documents, bulk simulations and local working notes remain outside Git. No manuscript or policy brief is in preparation.

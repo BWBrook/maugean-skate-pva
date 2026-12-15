@@ -21,11 +21,12 @@ Use a single worker on Windows. The studies use separate deterministic seeds per
 Rscript --vanilla scripts/check_v1.R
 Rscript --vanilla scripts/check_v1_protocol.R
 Rscript --vanilla scripts/check_v1_external.R
+Rscript --vanilla scripts/check_v1_cohorts.R
 Rscript --vanilla scripts/run_v1_hindcast.R --synthetic --quick --stage=all
 Rscript --vanilla scripts/run_v1_calibration.R --quick
 ```
 
-The first command checks published source rows, projection accounting and a small synthetic inference example. The second is entirely synthetic. The third tests scores using artificial distributions. Quick runs write to separate ignored directories under `outputs/` and cannot substitute for production tables. The hindcast driver also accepts `--synthetic --stage=all` to exercise all full-resolution stages on one synthetic dataset.
+The first command checks published source rows, projection accounting and a small synthetic inference example. The second is entirely synthetic. The third tests scores using artificial distributions. The fourth solves the renewal equation separately, derives hatching from cumulative cohort exposure and checks censuses, survival, visits and survey probabilities in 24 histories. The locked model starts both sexes on the female stable age pattern. A supplementary change to sex-specific starting ages changed any demographic target by at most 0.00094% across 18 checks. Quick runs write to separate ignored directories under `outputs/` and cannot substitute for production tables. The hindcast driver also accepts `--synthetic --stage=all` to exercise all full-resolution stages on one synthetic dataset.
 
 ## Full tests and synthetic experiments
 
@@ -54,20 +55,26 @@ The V0 suite also regenerates two lifecycle plots. The replay check re-executes 
 
 ```sh
 Rscript --vanilla scripts/run_v1_hindcast.R --stage=forecast --workers=8
+Rscript --vanilla scripts/run_v1_training_targets.R --workers=8
 Rscript --vanilla scripts/run_v1_hindcast.R --stage=score --workers=8
 Rscript --vanilla scripts/run_v1_hindcast.R --stage=gof --workers=8
 Rscript --vanilla scripts/run_v1_hindcast.R --stage=stress --workers=12
 Rscript --vanilla scripts/run_v1_hindcast.R --stage=freeze
+Rscript --vanilla scripts/check_v1_masses.R
+Rscript --vanilla scripts/check_v1_archive.R --export
 ```
 
 | Stage | What to inspect under `outputs/v1_hindcast/` |
 |---|---|
 | `forecast` | `input-sha256.csv`, `predictions.csv`, `rebound.csv` and the component, evidence and marginal tables. The two composition series contain probabilities before revealing sample sizes. |
+| `training-targets` | `summaries.csv` transforms the sealed training masses without a refit. The committed copy is `v1-forecast/training-targets.csv`. |
 | `score` | `assessment.csv` adds observed denominators to produce conditional counts. `scores.csv` compares the three-year block on common outcomes. `branch-scores.csv` includes the corresponding sensitivity comparisons. `modal-length-cdf.csv` uses one highest-weight structural row per component, solely for graphical diagnosis. |
 | `gof` | `tests.csv` contains Monte Carlo tail probabilities, binomial uncertainty and the fitted discrepancy terms. `profile-settings.csv` identifies reference-law optima. HM shares the verified H0 test. |
 | `stress` | `structural.csv` holds the 22 perturbations for each hypothesis. Its central-calendar, January–April reference differs from the integrated forecast. |
 | `freeze` | `predictions.csv` holds 288 target summaries, with an alternative scale table for abundance. `state-probabilities.csv` retains the finite distribution before adding Chao scale uncertainty. Abundance columns are per unit of scale. Weights sum to one within each mapping across all hypotheses. Renormalise within a hypothesis for its own forecast. |
 
 Use `Rscript --vanilla scripts/check_v1_archive.R --forecast` to validate the published forecast on its own. After the external prediction archive is recorded, `Rscript --vanilla scripts/check_v1_archive.R` also checks the scores and recomputes quantiles from the compact state table. Adding `--export` verifies local outputs and copies the compact tables only if no existing frozen table would be changed.
+
+The optional [bulk check](../../scripts/check_v1_masses.R) reindexes all 616,410 rows, sums probabilities by demographic state, checks the 16 biological score decompositions and recomputes the three likelihood terms directly for 99 grid rows. The largest absolute log-mass discrepancy was 3.87 × 10⁻¹³. The [compact check](../../scripts/check_v1_archive.R) also verifies that the prior target distributions before and after scoring agree.
 
 The root RDS files retain intermediate objects and paired draws. The archive digest applies to the specified R build and serialisation. For replication on other platforms compare probabilities and quantiles numerically, allowing for floating point precision. Underlying table semantics and method changes matter more than file bytes. The [scoring contract](ckmr-preregistration-lock.md) is independent of these commands. No stage imports external close-kin estimates.

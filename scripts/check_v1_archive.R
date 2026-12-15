@@ -109,11 +109,33 @@ if (!only) {
   atoms <- get_csv("freeze","state-probabilities")
   stopifnot(nrow(atoms)==2160L,!anyDuplicated(atoms[c("mapping","component","state")]))
   for (w in c("prior","survey","posterior")) check_sum(atoms[[w]],atoms$mapping)
+  all_n <- subset(atoms,mapping=="all")
+  gear <- subset(atoms,mapping=="gear")
+  invariant <- setdiff(names(atoms),c("mapping",.v1_targets[1:3]))
+  approx_equal(all_n[invariant],gear[invariant])
+  # The same scaling ratio must hold for all three abundance estimands.
+  ratio <- gear[.v1_targets[1:3]]/all_n[.v1_targets[1:3]]
+  stopifnot(all(ratio>=1),max(abs(ratio[[1]]-ratio[[2]]))<1e-8,
+            max(abs(ratio[[1]]-ratio[[3]]))<1e-8)
+  for (w in c("prior","survey","posterior")) {
+    by_hyp <- tapply(all_n[[w]],all_n$hyp,sum)
+    e <- subset(ev,branch==if (w=="survey") "survey_only" else "primary")
+    wt <- if (w=="prior") e$model_prior else e$post
+    approx_equal(as.vector(by_hyp),wt[match(names(by_hyp),e$hyp)])
+  }
   frozen <- get_csv("freeze","predictions")
   quantiles(frozen)
   approx_equal(frozen,v1_freeze_summaries(ctx,atoms),1e-8)
+  training <- read.csv("docs/evidence/v1-forecast/training-targets.csv")
+  stopifnot(nrow(training)==nrow(frozen))
+  approx_equal(subset(training,conditioning=="prior"),subset(frozen,conditioning=="prior"))
   alt <- subset(v1_freeze_summaries(ctx,atoms,split=TRUE),target %in% .v1_targets[1:3])
-  approx_equal(alt,get_csv("freeze","asymmetric-anchor"),1e-8)
+  # The abundance-only CSV has a wholly missing trend column, for which
+  # read.csv infers logical. Restore its numeric type after checking all NAs.
+  saved_alt <- get_csv("freeze","asymmetric-anchor")
+  stopifnot(all(is.na(saved_alt$pr_decline)))
+  saved_alt$pr_decline <- as.numeric(saved_alt$pr_decline)
+  approx_equal(alt,saved_alt,1e-8)
   # Full-scale checks do not require the paired draw archive. When it is
   # present its byte-level digest must also match the reported value.
   archive <- get_csv("freeze","draw-archive")
