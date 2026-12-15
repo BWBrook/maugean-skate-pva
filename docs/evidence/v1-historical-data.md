@@ -1,59 +1,60 @@
-# `V1` Public Historical Forcing, Empirical EPA/BEMP Hydrography & Observation Protocol (`2005–2025`)
+# `V1` Public Historical Forcing, Empirical EPA/BEMP/Sonde Hydrography & Observation Protocol (`2005–2025`)
 
-*Updated 14 December 2026 (Phase 3B.1) — all historical environmental, catch, and demographic tables derived strictly from verified public EPA Tasmania REMI workbooks, FRDC reports, and peer-reviewed publications.*
-
----
-
-## 1. Public EPA Tasmania & BEMP Dissolved Oxygen and Temperature Ingestion
-
-Phase 3B.1 replaced proxy DO/temperature guesses wherever public monitoring profiles exist by ingesting three public EPA Tasmania REMI workbooks (`data-raw/epa/`, gitignored; aggregated deterministically by [`scripts/ingest_epa_bemp_data.py`](../../scripts/ingest_epa_bemp_data.py)):
-
-| Public Workbook / Archive | Raw Records | QC Retained (`dedup`) | Span | Primary Quantities |
-|---|---:|---:|---|---|
-| BEMP Dissolved Oxygen (`12/2025`) | `157,755` | `151,057` | Oct 2011 – Dec 2025 (`169/171` months; missing `Aug–Sep 2021`) | `14` stations, depth-resolved `mg/L` |
-| EPA Dissolved Oxygen (`15/04/2026`) | `55,787` | `54,581` | May 1993 – Mar 2026 | `19` stations, depth-resolved `% sat` & `mg/L` |
-| BEMP + EPA Macquarie Harbour Water Temp | `208,426` | `199,058` | May 1993 – Oct 2025 | Paired depth-resolved water temperature (`°C`) |
-| High-frequency logger archive (`ZIP`) | 7 workbooks | Documented metadata | Extending back to `2014` (`10m/20m/25m/35m`) | WHA, Near-Farm, Kelly Channel, King R., Gordon R. strings |
-
-### Quality Control, Spatial Mapping & `% Saturation` Conversion
-- **QC screening:** Dropped non-finite records, unphysical values (`depth < 0` or `> 60 m`, `DO < 0` or `> 20 mg/L` / `> 160% sat`, `temp < 4` or `> 30 °C`), and exact duplicate cast rows (`6,698` BEMP DO, `1,206` EPA DO, `9,368` temperature rows removed).
-- **Site-to-zone mapping ([`data/epa-bemp-site-mapping.csv`](../../data/epa-bemp-site-mapping.csv)):** Mapped directly from workbook station coordinates (`lat > -42.240` → `MH_SwanBasin`; `-42.325 <= lat <= -42.240` → `MH_TableHead`; `lat < -42.325` → `MH_WHA`). Early `1993–2001` MLRRDP sites lacking coordinates in the REMI sheets (`MH7, MH19, MH21–26, MH28, FF1–3`) enter `Harbour_All` only (`MH_Pre2002_Unlocated`) without guessing coordinates.
-- **Within-profile stratum aggregation ([`data/historical-do-monthly.csv`](../../data/historical-do-monthly.csv), [`data/historical-temp-monthly.csv`](../../data/historical-temp-monthly.csv)):** Casts are collapsed first to **within-profile (`site × date × depth_stratum`) medians** across `0–5 m`, `5–15 m`, and `>15 m` so high-density profiler casts do not outweigh coarser casts, then aggregated by site-month and zone-month.
-- **BEMP `mg/L` → `% sat` calibration:** Where EPA `% sat` is unavailable outside WHA, BEMP `mg/L` is paired with BEMP cast temperature via Benson–Krause (1984) solubility with effective stratum salinity calibrated against overlapping `WH1/WH2/WHN/GR2` EPA profiles (`7.5 PSU` at `0–5 m`, RMSE `3.52% sat`; `16.25 PSU` at `5–15 m`, RMSE `4.22% sat`; `30.25 PSU` at `>15 m`, RMSE **`0.49% sat`**). Both native units (`do_bemp_mgl_median`, `do_epa_pct_median`) and fused `% sat` (`do_pct_fused`) are preserved with explicit `data_tier` tags.
-- **Reproduced empirical recovery signal:** Matched EPA station-month paired changes between `2022` and `2024` Cool seasons (`May–Oct`) show median increases of **`+24.90 pp` (un-dedup) / `+25.60 pp` (QC-dedup)** at `5–15 m` (`n = 25`) and **`+32.55 pp`** at `>15 m` (`n = 13`, **`13/13` positive**, min `+15.15 pp`). Consequently, **`40 / 42` seasonal forcing rows** (`2005–2025` in [`data/historical-forcing-2005-2025.csv`](../../data/historical-forcing-2005-2025.csv)) now carry direct empirical DO aggregates, leaving `reconstructed_proxy_gap` strictly on the two unsampled seasons (`2005 cool`, `2010 warm`).
+*Updated 15 December 2026 (Phase 3C.1) — all historical environmental, logger, telemetry, and catch tables derived strictly from verified public EPA Tasmania REMI workbooks, FRDC reports, and peer-reviewed publications.*
 
 ---
 
-## 2. Corrected Historical MHOP Operation & Monitoring Observation Denominators
+## 1. Public EPA Tasmania & BEMP Dissolved Oxygen, Sonde & Logger Ingestion
 
-1. **MHOP Oxygenation Timeline ([Ross et al., 2026](https://www.frdc.com.au/sites/default/files/products/2023-087-DLD.pdf), pp. 21 & 49):**
-   - `2024 warm` (`Nov 2023–Apr 2024`): Stage 1 trial (`20–27 Feb 2024`, up to `750 kg/d`) + Stage 2 onset (`17–30 Apr 2024`, `1,300–2,000 kg/d`), `~25 t / 182 d = 0.14 t/d` seasonal mean.
-   - `2024 cool` (`May–Oct 2024`): Stage 2 (`1–28 May`, rising to `3,000 kg/d`) + storm-aborted August trial (`2,000–3,000 kg/d`, ~3 wk) + Stage 3 start (`15–31 Oct`, rising to `3,800 kg/d`), `~170 t / 184 d = 0.92 t/d` seasonal mean.
-   - `2025 warm` (`Nov 2024–Apr 2025`): Continuous Stage 3 Nov–Dec 2024 (`~3,800 kg/d`, `~242 t` Oct–Jan) + intermittent ops Jan–Apr 2025 (`1.34 t/d` conservative seasonal mean).
-   - `2025 cool` (`May–Oct 2025`): Intermittent delivery May–4 July 2025 followed by **continuous stabilisation at `~3.5 t/day` on 5 July 2025** (`119 d × 3.5 / 184 d ≥ 2.26 t/d` seasonal lower bound; previously mis-entered as `0.0`).
-2. **Woolley, Moreno & Semmens (June 2026) Observation Denominators ([`data/historical-observations.csv`](../../data/historical-observations.csv)):**
-   - Exact sample denominators added across Table 1 and Figs. 2 & 8:
-     - `2014`: `328` net deployments, `158` CPUE catches, `161` lengths measured, `30` juveniles `<600 mm`, `9%` WHA share (`~68/23/9` raw catch split).
-     - `2021`: `380 / 45 / 44 / 1 / 18%`; `2022`: `420 / 24 / 24 / 6 / 52%`; `2023`: `300 / 57 / 50 / 10 / 39%`; `2024`: `315 / 101 / 99 / 11 / 46%`; `2025`: `424 / 105 / 104 / 8 / 44%`.
-   - `cpue_se` values reflect **within-year seasonal variability** across deployments rather than pure binomial/NB sampling variance; length-derived `median_age_f/m` are **statistically dependent** on the length sample.
-3. **Fold-Safe Auxiliary Targets ([`data/historical-auxiliary-targets.csv`](../../data/historical-auxiliary-targets.csv)):**
-   - `55/25/20` is tagged `PROVISIONAL_POP_ALLOCATION_NOT_TARGET` (initialisation prior only), distinct from the observed `2014` raw catch shares (`68/23/9`, `ACTIVE_TARGET`).
-   - `tag_recaptures_same_site_frac` (`2021–2025`, `10/10`) and `sex_ratio_female_share` (`2011–2025`, `389 F : 402 M`) span both CV periods and are tagged `FULL_SAMPLE_ONLY_SPANS_CV_FOLDS` so they are **excluded from split-fold validation** to prevent temporal leakage.
+Phase 3C.1 upgraded [`scripts/ingest_epa_bemp_data.py`](../../scripts/ingest_epa_bemp_data.py) to strict idempotency (**byte-for-byte identical SHA-256 checksums** across consecutive runs) and integrated four public EPA Tasmania REMI datasets plus high-frequency logger strings (`data-raw/epa/`, gitignored):
+
+| Public Workbook / Archive | QC Retained Coverage | Span | Primary Quantities & Role |
+|---|---|---|---|
+| **Aug 2024 BEMP `sonde data` workbook** | `145,349` obs (`14` sites) | Oct 2011 – Jul 2024 (**`154/154` months**, **`1,386/1,386`** zone × mo × depth cells) | **Primary direct `ODOsat (%)` source**; completely recovers `Aug–Sep 2021` & `May 2023` gaps |
+| **Dec 2025 BEMP Dissolved Oxygen (`12/2025`)** | `151,057` obs (`14` sites) | Oct 2011 – Dec 2025 (`169/171` months) | Depth-resolved `mg/L` (`Aug 2024–Dec 2025` post-sonde extension converted via calibrated salinity) |
+| **EPA Dissolved Oxygen (`15/04/2026`)** | `54,581` obs (`19` sites) | May 1993 – Mar 2026 | Depth-resolved `% sat` & `mg/L` |
+| **BEMP + EPA Water Temperature** | `199,058` obs | May 1993 – Oct 2025 | Paired depth-resolved temperature (`°C`) |
+| **High-frequency logger archive (`ZIP`)** | `395` site-months; `464` cast comparisons | `2014–2025` (`6` strings: WHA, Near-Farm, Kelly Channel, King R., Gordon R.) | Continuous `10m/20m/25m/35m` benthic/mid-water exposure & profile discrepancy audit |
+
+### Salinity Calibration Fix & Monthly Empirical Series ([`data/historical-forcing-monthly-2011-2025.csv`](../../data/historical-forcing-monthly-2011-2025.csv))
+- **Resolution of the `-3.78 pp` mid-depth conversion bias:** Earlier BEMP conversion applied a harbour-wide `16.25 PSU` salinity at `5–15 m` (skewed downward by freshwater river-plume WHA stations), understating Table Head & Swan Basin `5–15 m` saturation by **`-3.73 pp mean / -3.85 pp median`** across `303` zone-months against direct sonde readings. Zone × stratum effective salinities calibrated directly against paired `sonde data` eliminated that bias (`MH_TableHead`: `11.31 / 26.16 / 30.55 PSU`, RMSE `3.60 / 3.13 / 0.70%`; `MH_SwanBasin`: `14.45 / 26.52 / 30.83 PSU`, RMSE `4.92 / 3.01 / 0.59%`; `MH_WHA`: `7.94 / 23.62 / 30.30 PSU`, RMSE `3.54 / 5.68 / 0.63%`).
+- **Monthly forcing output (`2,052` rows):** `historical-forcing-monthly-2011-2025.csv` fuses direct Aug 2024 sonde `% sat` (`Oct 2011–Jul 2024`), EPA direct `% sat`, and zone-calibrated Benson–Krause BEMP conversions (`Aug 2024–Dec 2025`), paired with monthly MHOP inputs and gillnet closures.
+
+### High-Frequency Logger vs. Cast Profile Discrepancy ([`data/logger-vs-profile-diagnostics.csv`](../../data/logger-vs-profile-diagnostics.csv))
+Simultaneous cast and logger records reveal stark vertical/instrument divergence in mid-depth strata that must be audited prior to acute exposure attribution:
+
+| Logger Series / Comparison | Observed Logger Value | Paired Zone / Same-Day BEMP Cast | Diff (`Logger − Cast`) |
+|---|---|---|---|
+| **WHA `10 m` (`Apr 2019`, monthly)** | `2.18 mg/L` median | `MH_WHA 5–15 m` `~6.74 mg/L` | `-4.56 mg/L` |
+| **WHA `10 m` (`2019-04-27` same-day cast)** | `2.06 mg/L` (`q10–q90: 1.80–2.62, n=72`) | `WH2` & `WHN @ 9–11 m`: `6.74` & `6.73 mg/L` | **`-4.68 mg/L`** |
+| **WHA `10 m` (`May 2019`, monthly)** | `1.87 mg/L` median | `MH_WHA 5–15 m` `~5.0–6.7 mg/L` | Sharp local divergence |
 
 ---
 
-## 3. Frozen `V1` Inference, Likelihood & Hypothesis Rejection Protocol *(Locked Before Phase 3C Fitting)*
+## 2. Corrected MHOP Timeline, Woolley Fig. 8 Denominators & Moreno Telemetry
 
-1. **Estimands & Observation Operator:**
-   - Evaluate every observation under an explicit survey selectivity curve $g(L) = \text{plogis}(s \,(L - L_{50}))$ (`114 mm` gillnet) alongside seasonal availability windows (`standardised`, `winter_peak`, `Aug–Oct_restricted`, `spring_peak`).
-   - Contrast both `Chao Mth N0 = 3,177` estimand mappings (`all 0+ free-swimming` vs. `gear-vulnerable >= 550 mm`) explicitly.
-2. **Joint Likelihood / Discrepancy Scoring Function $\mathcal{L}(\theta \mid H_k)$:**
-   - **Standardised CPUE relative index ($\text{2014, 2021–2025}$):** Log-ratio discrepancy weighted by deployment effort and seasonal-variability variance $(\log \widehat{\text{CPUE}}_y - \log \text{CPUE}_y^{\text{obs}})^2 / (2\,\sigma_{\log, y}^2)$, anchored to `2014` (`158` catches / `328` nets) and applying explicit Aug–Oct window censoring in `2024`.
-   - **Juvenile `<600 mm` catch composition:** Exact Binomial log-likelihood $k_y^{\text{juv}} \sim \text{Binomial}(n_y^{\text{len}}, p_y^{\text{pred}}(<600\text{ mm}))$ using empirical `length_sample_n` and `juveniles_lt600mm_n` (`30/161, 1/44, 6/24, 10/50, 11/99, 8/104`). Length-derived median ages (`2014, 2021, 2025`) are held strictly as **non-independent posterior-predictive checks**, NOT added to $\mathcal{L}$ to avoid double-counting length samples.
-   - **WHA raw catch share (`2014–2025`):** Binomial log-likelihood $\text{round}(s_y^{\text{WHA}} \cdot C_y) \sim \text{Binomial}(C_y, p_y^{\text{WHA, catch}})$ across `C_y = cpue_catches` (`158, 45, 24, 57, 101, 105`), plus `2014` zone catch split (`68/23/9` multinomial check) in Fold 1 / full fit.
-   - **2019 acoustic telemetry (`11/25`, sensitivity `14/25` and `11/18`):** Binomial excess mortality likelihood against simulated `2019 warm` warm-season event losses.
-   - **Temporal CV & Full-Sample Targets:** Fit `Fold 1` (`2014–2022` CPUE/size/WHA + `2014` Chao $N_0$ + `2019` telemetry) to predict `2023–2025` out-of-sample (zero leakage from `2021–2025` recaptures or `2011–2025` sex ratio); then fit `Full` (`2014–2025` + `tag_recaptures_same_site_frac` + `sex_ratio_female_share`) to lock pre-registered CKMR predictions.
-3. **Prior-Predictive Screen & Formal Rejection Rules:**
-   - **Prior-predictive filter:** Any parameterisation under `H_k` unable to generate a `2014 → 2022` CPUE decline within the plausible prior manifold (`<= -40%` at `95th` percentile or missing the observed `-77%` direction without violating `Chao 95% CI [1827, 6247]`) fails the prior-predictive screen before posterior calibration.
-   - **Rejection criterion:** Reject hypothesis `H_k` if its calibrated multivariate posterior predictive distribution fails `2014–2022` and `2023–2025` joint summary statistics (`juvenile pulse 2022`, `2024–2025 WHA share shift`, `Chao N0`, and `2019` telemetry) at multivariate posterior predictive $p < 0.05$, or predicts viable natural Bathurst Harbour persistence (`N_Bathurst > 0`).
-4. **Strict Out-of-Sample CKMR Scoring Protocol:** Detailed in [`ckmr-preregistration-lock.md`](ckmr-preregistration-lock.md); CKMR outcomes remain strictly unseen until Phase 3C posterior predictions are committed and frozen.
+1. **MHOP Oxygenation Timeline ([Ross et al., 2026](https://www.frdc.com.au/sites/default/files/products/2023-087-DLD.pdf), pp. 21 & 49):** Stage 1–3 trials in `2024` (`0.14` warm / `0.92 t/d` cool seasonal means), `2025 warm` (`1.34 t/d`), and `2025 cool` (`>= 2.26 t/d` anchored on continuous stabilisation at `~3.5 t/d` from `5 July 2025`).
+2. **Woolley, Moreno & Semmens (June 2026) Observation & Effort Tables ([`data/historical-observations.csv`](../../data/historical-observations.csv), [`data/historical-survey-effort.csv`](../../data/historical-survey-effort.csv)):**
+   - Strictly separates **predictor effort covariates** (`cpue_deployments`, `mean_soak_hours`, `seasons_sampled_list`, `sampling_window_predictor`) from **evaluation-only outcomes** (`observed_peak_season_eval`: `winter_highest`, `spring_highest`) so seasonal peaks never leak as model predictors.
+   - Uses exact Table 1 / Fig. 2 catches (`158, 45, 24, 57, 101, 105`), length samples (`161, 44, 24, 50, 99, 104`), `<600 mm` juveniles (`30, 1, 6, 10, 11, 8`), AND **Figure 8 raw spatial totals (`163, 45, 25, 57, 102, 105`)** with exact WHA/TH/SB shares (`2024 WHA = 45%`, `TH = 51%`, `SB = 4%`).
+3. **Moreno et al. (2020) Table 2 Individual Telemetry ([`data/telemetry-2019-individuals.csv`](../../data/telemetry-2019-individuals.csv)):**
+   - All `25` tagged skates (`MS06–MS30`; `11` dead: `8` in `Jan–Apr`, `3` in `May–Jul`; `7` right-censored array exits; `7` survivors at `344–348 d`). Note source Table 2 misprints `2019` on `MS21` & `MS23` `16/11` exits (corrected to `2018-11-16` matching `2 d` & `1 d` at liberty).
+   - Pure base-R Kaplan–Meier benchmark yields **`0.4339 ± 0.1162 SE`** (`all exits survive = 0.560`, `Grant imputation = 0.440`, `in-array = 0.3889`; implied conditional 348-day excess mortality `0.3862`).
+
+---
+
+## 3. Amended Pre-Fit `V1` Inference, Likelihood & Non-Circular Rejection Protocol
+
+Phase 3C.1 reopened and corrected three structural flaws in the frozen Phase 3B.1 protocol ahead of real-data fitting (`R/historical_v1.R`):
+
+1. **Monthly Environmental Exposure (Replacing Seasonal Medians):** Because `do_survival_modifier()` is non-linear and transient hypoxia dips drive acute egg mortality, cohort survival uses monthly resolved forcing. For a WHA `5–15 m` egg cohort over `Aug 2022–Feb 2023`, monthly exposure gives **`40.8%` cumulative survival vs. `53.6%` under seasonal medians** (`12.8 pp` gap; `T25`).
+2. **Joint Likelihood $\mathcal{L}(\theta \mid H_k)$ without Shared-Denominator Covariance or Double-Counting:**
+   - **Standardised Catch Counts (`2014, 2021–2025`):** Negative Binomial log-likelihood directly on `cpue_catches` (`mu_y = effort_y × pred_cpue_rate_y`), eliminating spurious covariance induced by dividing every year by the `2014` baseline.
+   - **Juvenile `<600 mm` Composition:** Binomial log-likelihood on `length_sample_n` and `juveniles_lt600mm_n` evaluated under unified monthly VBGF length selectivity `g(L)` (`L50 = 560 mm`, `slope = 0.025 mm⁻¹`).
+   - **Spatial Composition (`Figure 8`):** Overdispersion-adjusted (`phi = 0.85`, respecting `±0.5 pp` integer rounding) Multinomial log-likelihood across WHA/TH/SB totals (`163, 45, 25, 57, 102, 105`). The `2014` spatial split enters **exactly once** (auxiliary `mh_2014_raw_catch_share_*` rows marked `INCLUDED_IN_SPATIAL_LIKELIHOOD_DO_NOT_DOUBLE_COUNT`).
+   - **Individual 2019 Telemetry Likelihood (Zero Prior Double-Use):** Exact piecewise-constant monthly hazard survival log-likelihood across all `25` skates (`right_censored_km` primary; `exits_survive` and `exits_die` sensitivities), entered once in the likelihood with no duplicate prior penalty.
+   - **Temporal CV & Fold Locks:** `2014–2022 → 2023–2025` split evaluation uses `include_full_sample_aux = FALSE` (excluding `10/10` same-site recaptures & sex ratio) and explicit `include_telemetry = FALSE` on `2023–2025` holdout evaluation.
+3. **Non-Circular Model Selection & Simulation-Calibrated Rejection Rules:**
+   - **Outcome-conditioned prior decline screening removed:** `H0` and `HQ` are no longer pre-filtered by empirical `2014 → 2022` CPUE drops; all 7 hypotheses enter likelihood/AICc competition symmetrically.
+   - **Simulation-calibrated GOF rejection ($p < 0.05$):** Composite GOF deviance thresholds must be calibrated via parametric bootstrap with **refitting (`B ≥ 200`)** per candidate hypothesis rather than fixed heuristic $\chi^2$ cutoffs, allowing genuinely indistinguishable hypotheses (e.g. `HQ/HM/H0` ambiguity documented in [`v1-synthetic-recovery-report.md`](v1-synthetic-recovery-report.md)) to co-survive cleanly into policy robustness evaluations.
+4. **Strict Out-of-Sample CKMR Pre-Registration Lock:** Detailed in [`ckmr-preregistration-lock.md`](ckmr-preregistration-lock.md); all 3 `ckmr_adult_*` rows remain `LOCKED_OUT_OF_SAMPLE` (`NA`) and completely unseen until Phase 3C.2 posterior predictions are frozen and committed.

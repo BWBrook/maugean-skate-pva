@@ -45,6 +45,7 @@
       age_yr <- as.integer(age_mo %/% 12L)
       state$population$age_months <- age_mo
       state$population$age <- age_yr
+      state$population$tl_mm <- .compute_monthly_tl_vec(pop$sex, age_mo, params$schedule)
 
       rel <- pop$released_new & (age_mo >= 24L)
       if (any(rel)) {
@@ -64,13 +65,13 @@
       }
       OpenPVA::pva_result(state)
     },
-    params = list(h_f = h_f, h_m = h_m),
+    params = list(h_f = h_f, h_m = h_m, schedule = schedule),
     requires = c(
-      "population.age_months", "population.age", "population.mature",
-      "population.sex", "population.released_new"
+      "population.age_months", "population.age", "population.tl_mm",
+      "population.mature", "population.sex", "population.released_new"
     ),
-    writes = c("population.age_months", "population.age", "population.mature", "population.released_new"),
-    description = "Advance monthly age and apply irreversible birthday maturation hazards.",
+    writes = c("population.age_months", "population.age", "population.tl_mm", "population.mature", "population.released_new"),
+    description = "Advance monthly age, piecewise-linear VBGF length tl_mm, and irreversible maturation hazards.",
     role = "demography"
   )
 }
@@ -192,11 +193,13 @@
       }
 
       sex_new <- ifelse(stats::runif(n_hatch) < params$female_prob, "F", "M")
+      tl_new <- ifelse(sex_new == "F", params$tl_0_f, params$tl_0_m)
       state <- OpenPVA::add_individuals(
         state,
         sex = sex_new,
         age = rep(0L, n_hatch),
         age_months = rep(0L, n_hatch),
+        tl_mm = tl_new,
         patch_id = caps$patch_id[hatch_idx],
         mature = rep(FALSE, n_hatch),
         released_new = rep(FALSE, n_hatch),
@@ -217,7 +220,7 @@
       "globals.egg_surv_month_deep", "globals.egg_surv_month_shallow"
     ),
     writes = c("globals.capsules", "globals.n_capsules"),
-    creates = c("sex", "age", "age_months", "patch_id", "mature", "released_new", "wildborn"),
+    creates = c("sex", "age", "age_months", "tl_mm", "patch_id", "mature", "released_new", "wildborn"),
     description = "Incubate dated zone-depth egg capsules across all elapsed ages independently of mothers and hatch neonates.",
     role = "demography"
   )
@@ -304,11 +307,13 @@
           ))
         }
         sex_new <- ifelse(stats::runif(n_hatch) < params$female_prob, "F", "M")
+        tl_new <- ifelse(sex_new == "F", params$tl_0_f, params$tl_0_m)
         state <- OpenPVA::add_individuals(
           state,
           sex = sex_new,
           age = rep(0L, n_hatch),
           age_months = rep(0L, n_hatch),
+          tl_mm = tl_new,
           patch_id = patch_rep[surv],
           mature = rep(FALSE, n_hatch),
           released_new = rep(FALSE, n_hatch),
@@ -351,7 +356,7 @@
       "globals.capsules", "globals.catastrophe_event"
     ),
     writes = c("globals.capsules", "globals.n_capsules"),
-    creates = c("sex", "age", "age_months", "patch_id", "mature", "released_new", "wildborn"),
+    creates = c("sex", "age", "age_months", "tl_mm", "patch_id", "mature", "released_new", "wildborn"),
     description = "Lay dated egg capsules into zone-depth strata (or hatch immediately if incubation_months == 0).",
     role = "demography"
   )
@@ -464,9 +469,15 @@ build_seasonal_model <- function(
     )
     init_pop <- init_st$population
     if (is.null(init_capsules)) init_capsules <- init_st$capsules
-  } else if (is.null(init_capsules)) {
-    init_capsules <- empty_capsules
+  } else {
+    if (is.null(init_pop$tl_mm)) {
+      init_pop$tl_mm <- .compute_monthly_tl_vec(init_pop$sex, init_pop$age_months %||% (init_pop$age * 12L), schedule)
+    }
+    if (is.null(init_capsules)) init_capsules <- empty_capsules
   }
+
+  p$tl_0_f <- as.numeric(schedule$female$tl_mm_vbgf[[1L]])
+  p$tl_0_m <- as.numeric(schedule$male$tl_mm_vbgf[[1L]])
 
   env_proc <- if (!is.null(env_tape)) {
     make_tape_environment_process(
@@ -496,6 +507,8 @@ build_seasonal_model <- function(
       female_prob = params$female_prob,
       catastrophe_adult_mort = params$catastrophe_adult_mort,
       catastrophe_egg_mort_mult = params$catastrophe_egg_mort_mult,
+      tl_0_f = params$tl_0_f,
+      tl_0_m = params$tl_0_m,
       debug_drop_n = params$debug_drop_n,
       debug_drop_time = params$debug_drop_time
     )
@@ -512,7 +525,9 @@ build_seasonal_model <- function(
       incubation_months = params$incubation_months,
       egg_depth_deep_share = params$egg_depth_deep_share,
       catastrophe_adult_mort = params$catastrophe_adult_mort,
-      catastrophe_egg_mort_mult = params$catastrophe_egg_mort_mult
+      catastrophe_egg_mort_mult = params$catastrophe_egg_mort_mult,
+      tl_0_f = params$tl_0_f,
+      tl_0_m = params$tl_0_m
     )
     proc
   }
@@ -527,7 +542,8 @@ build_seasonal_model <- function(
       mature = FALSE,
       released_new = FALSE,
       wildborn = TRUE,
-      age_months = 0L
+      age_months = 0L,
+      tl_mm = as.numeric(schedule$female$tl_mm_vbgf[[1L]])
     ),
     globals = c(
       list(
@@ -617,14 +633,15 @@ build_seasonal_model <- function(
       uses = c(
         "incubation_months", "H", "female_prob",
         "catastrophe_adult_mort", "catastrophe_egg_mort_mult",
-        "debug_drop_n", "debug_drop_time"
+        "tl_0_f", "tl_0_m", "debug_drop_n", "debug_drop_time"
       )
     ) |>
     OpenPVA::step_process(
       ovi_factory,
       uses = c(
         "laying_mode", "b", "E", "H", "female_prob", "incubation_months",
-        "egg_depth_deep_share", "catastrophe_adult_mort", "catastrophe_egg_mort_mult"
+        "egg_depth_deep_share", "catastrophe_adult_mort", "catastrophe_egg_mort_mult",
+        "tl_0_f", "tl_0_m"
       )
     ) |>
     OpenPVA::step_remove(
@@ -640,7 +657,7 @@ build_seasonal_model <- function(
       field = "gillnet_catch",
       detection = ~ pmin(
         1,
-        pmax(0, survey_q * plogis(cpue_selectivity_slope * (rate("tl_mm_vbgf") - cpue_selectivity_l50_mm)))
+        pmax(0, survey_q * plogis(cpue_selectivity_slope * (tl_mm - cpue_selectivity_l50_mm)))
       ),
       when = ~ (time %% 6L) == 5L,
       enabled = ~enable_survey

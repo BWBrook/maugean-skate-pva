@@ -68,7 +68,14 @@ build_seasonal_native_model <- function(
 
   sched_eff <- .sync_schedule_with_params(bundle, schedule = schedule, p = p, overrides = overrides)
 
-  mlt <- build_monthly_life_table(sched_eff, incubation_months = incubation_months)
+  mlt <- build_monthly_life_table(
+    sched_eff,
+    incubation_months = incubation_months,
+    H_override = p$egg_hatch_surv_benign,
+    b_override = p$breeding_prob_baseline,
+    E_override = p$wild_eggs_per_mature_female,
+    female_prob_override = p$offspring_female_prob
+  )
   p$max_age_months_total <- as.integer(mlt$n_tot - 1L)
 
   p$dispersal_matrix_month <- build_gravity_dispersal(
@@ -127,7 +134,11 @@ build_seasonal_native_model <- function(
 
   surv_prob_formula <- if (isTRUE(pedigree)) {
     stats::as.formula(call("~", call("pmin", 1, call("pmax", 0, substitute(
-      rate("p_surv_month") *
+      ifelse(
+        stage == "egg",
+        ifelse(incubation_months > 0L, egg_hatch_surv_benign^(1 / max(1L, incubation_months)), 0),
+        rate("p_surv_month")
+      ) *
         ifelse(released_new, captive_post_release_surv_mult^(1 / 12), 1.0) *
         inbreeding_multiplier(pedigree_F, inbreeding_lethal_equivalents / 12) *
         DO_MULT,
@@ -135,7 +146,11 @@ build_seasonal_native_model <- function(
     )))))
   } else {
     stats::as.formula(call("~", call("pmin", 1, call("pmax", 0, substitute(
-      rate("p_surv_month") *
+      ifelse(
+        stage == "egg",
+        ifelse(incubation_months > 0L, egg_hatch_surv_benign^(1 / max(1L, incubation_months)), 0),
+        rate("p_surv_month")
+      ) *
         ifelse(released_new, captive_post_release_surv_mult^(1 / 12), 1.0) *
         DO_MULT,
       list(DO_MULT = do_mult_expr)

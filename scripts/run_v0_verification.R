@@ -11,6 +11,7 @@ source("R/harbour_physics.R")
 source("R/model_annual.R")
 source("R/model_seasonal.R")
 source("R/model_seasonal_native.R")
+source("R/historical_v1.R")
 
 dir.create("outputs/v0", recursive = TRUE, showWarnings = FALSE)
 dir.create("docs/figures", recursive = TRUE, showWarnings = FALSE)
@@ -632,7 +633,7 @@ caps_mix <- list(
   lay_time = c(rep(-1L, 100L), rep(-4L, 100L))
 )
 init_empty_f <- OpenPVA::pva_population(
-  sex = "F", age = 2L, age_months = 25L, patch_id = "MH_TableHead",
+  sex = "F", age = 2L, age_months = 25L, tl_mm = 398.0, patch_id = "MH_TableHead",
   mature = FALSE, released_new = FALSE, wildborn = TRUE
 )
 # Run 50 reps x 1 step with p_cat = 1.0, p_excess = 0.25, k_egg = 2.0
@@ -678,6 +679,7 @@ st_dep <- OpenPVA::pva_state(
 )
 h_proc_test <- .make_capsule_hatch_process()
 h_proc_test$params <- list(incubation_months = 7L, H = 1.0, female_prob = 0.5,
+                           tl_0_f = sched_op$female$tl_mm[1L], tl_0_m = sched_op$male$tl_mm[1L],
                            catastrophe_adult_mort = 0.0, catastrophe_egg_mort_mult = 2.0,
                            debug_drop_n = 0L, debug_drop_time = -1L)
 set.seed(905L)
@@ -899,14 +901,50 @@ for (ti in 1:12) {
 }
 phys_checks["O4_mass_closure"] <- max(abs(o4_err)) < 1e-9 && stats::sd(o4_inv) > 5.0
 
-# Check O4 calendar-weighted annual flow volume conservation WITH real water moved + non-redundant halocline gate
+# Check non-tautological O4 wallis_lower stress test (4 recharge months + 2 closure months) & spatial plume siting
+st_w_trace <- list(sed_load_frac = 1.0, flow_carry_m3s = 0.0, o2_mid_t = NULL, o2_deep_t = NULL)
+w_err <- numeric(6L); w_degas <- numeric(6L)
+for (ti in 1:6) {
+  is_rec <- ti <= 4L
+  ts_w <- list(
+    z_basin = if (is_rec) 2.2 else -1.5, z_inflow = if (is_rec) 2.2 else -1.5,
+    river_flow_m3s = if (is_rec) 390 else 80, halocline_m = if (is_rec) 8.5 else 4.0,
+    temp_c = if (is_rec) 11.5 else 17.5, u_outage = 0.9
+  )
+  rw <- simulate_harbour_oxygen(ts_w, st_w_trace, "O4", "wallis_lower",
+                                list(o2_inject_tpd = 0, farm_load_cut_frac = 0.50, outage_prob = 0),
+                                bundle$params, dt = 1 / 12)
+  st_w_trace <- rw$state_phys
+  w_err[ti] <- rw$ledger$o2_mass_closure_err_t
+  w_degas[ti] <- rw$ledger$o2_degas_or_floor_tpd
+}
+phys_checks["O4_wallis_stress_closure"] <- max(abs(w_err)) < 1e-9 && all(is.finite(w_degas))
+
+ts_pl <- list(z_basin = 0, z_inflow = 0, river_flow_m3s = 220, halocline_m = 6.0, temp_c = 15.0, u_outage = 0.9)
+st_pl0 <- list(sed_load_frac = 1.0, flow_carry_m3s = 0.0, o2_mid_t = 5000, o2_deep_t = 4000)
+r_pl_th <- simulate_harbour_oxygen(ts_pl, st_pl0, "O4", "imas_epa",
+                                   list(o2_inject_tpd = 10.3, farm_load_cut_frac = 0, outage_prob = 0,
+                                        plume_zone_weights = c(0.85, 0.10, 0.05)),
+                                   bundle$params, dt = 1 / 12)
+r_pl_wh <- simulate_harbour_oxygen(ts_pl, st_pl0, "O4", "imas_epa",
+                                   list(o2_inject_tpd = 10.3, farm_load_cut_frac = 0, outage_prob = 0,
+                                        plume_zone_weights = c(0.05, 0.10, 0.85)),
+                                   bundle$params, dt = 1 / 12)
+plume_delta <- r_pl_th$do_mat[, ">15m"] - r_pl_wh$do_mat[, ">15m"]
+phys_checks["O4_spatial_plume_siting"] <- plume_delta["MH_TableHead"] > 0.5 && plume_delta["MH_WHA"] < -1.0
+
+# Check O4 causal hydro flow-window (no foresight, explicit storage closure, real water shifted) & non-redundant halocline gate
 tape_gate <- generate_exogenous_tapes(n_runs = 20L, n_steps = 24L, dt = 1 / 12, params = bundle$params, seed = 975L)
 q_active <- c(320, 290, 240, 225, 210, 235, 360, 420, 450, 410, 340, 280)
 q_win <- apply_hydro_flow_window(q_active, dt = 1 / 12, flow_window = TRUE)
-vol_before <- sum(q_active * .MONTH_SEC_NOV_START)
-vol_after <- sum(q_win * .MONTH_SEC_NOV_START)
-vol_moved_l1 <- sum(abs(q_win - q_active) * .MONTH_SEC_NOV_START)
-phys_checks["O4_flow_moved_and_vol_conserved"] <- (vol_moved_l1 > 1e7) && (abs(vol_after - vol_before) < 1e-6)
+q_future_pert <- q_active; q_future_pert[12L] <- 650
+q_win_pert <- apply_hydro_flow_window(q_future_pert, dt = 1 / 12, flow_window = TRUE)
+vol_closure_err <- attr(q_win, "vol_closure_err_m3")
+vol_withheld <- attr(q_win, "vol_withheld_m3")
+phys_checks["O4_flow_causal_and_conserved"] <- !is.null(vol_closure_err) &&
+  abs(vol_closure_err) < 1e-6 &&
+  (vol_withheld > 1e8) &&
+  identical(as.numeric(q_win[1:11]), as.numeric(q_win_pert[1:11]))
 phys_checks["O4_halocline_non_redundant"] <- any(tape_gate$river_flow_m3s < 200 & tape_gate$halocline_m > 6.0) &&
   any(tape_gate$river_flow_m3s < 200 & tape_gate$halocline_m <= 6.0)
 phys_checks["O4_wet_lower_do"] <- mean(tape_wet$river_flow_m3s) > mean(tape_o$river_flow_m3s)
@@ -921,12 +959,12 @@ phys_checks["non_double_count_guard"] <- guard_err
 
 t17_ok <- all(phys_checks)
 add_res(assert_check(
-  "T17", "O1-O4 physics, mass balance, hydro volume & gate checks", t17_ok,
-  sprintf("%d/%d PASS; max_closure_err=%.1e, sed_lag=%.4f, vol_err=%.1e m3, moved=%.2e m3",
-          sum(phys_checks), length(phys_checks), max(abs(o4_err)), st_cut$sed_load_frac,
-          abs(vol_after - vol_before), vol_moved_l1),
-  "100% pass, O4 closure <1e-9 t, calendar vol conserved <1e-6 m3, non-zero water & non-redundant gate", "1e-6 / exact",
-  "Evolving O4 mass balance closes exactly, hydro window moves water conserving calendar volume, and halocline gate binds independently"
+  "T17", "O1-O4 physics, mass balance, causal hydro & plume siting", t17_ok,
+  sprintf("%d/%d PASS; wallis_err=%.1e, sed_lag=%.4f, vol_err=%.1e m3, withheld=%.2e m3, plume_TH-WHA=(+%.2f,%.2f)",
+          sum(phys_checks), length(phys_checks), max(abs(c(o4_err, w_err))), st_cut$sed_load_frac,
+          abs(vol_closure_err), vol_withheld, plume_delta["MH_TableHead"], plume_delta["MH_WHA"]),
+  "100% pass, O4 closure <1e-9 t, causal hydro closure <1e-6 m3, spatial plume >0.5pp", "1e-6 / exact",
+  "Non-tautological O4 closure passes wallis_lower stress test, causal A6 conserves water with zero foresight, and plume weights shift zones"
 ))
 
 # ---------------------------------------------------------------------------
@@ -976,8 +1014,11 @@ r_o4_a2 <- run_o4_sea(list(o2_inject_tpd = 10.3, farm_load_cut_frac = 0, hydro_f
 r_o4_a4 <- run_o4_sea(list(o2_inject_tpd = 0, farm_load_cut_frac = 0.50, hydro_flow_window = FALSE, outage_prob = 0))
 r_o4_a6 <- run_o4_sea(list(o2_inject_tpd = 0, farm_load_cut_frac = 0, hydro_flow_window = TRUE, outage_prob = 0))
 
-mean_n_end <- function(res, t_end = 35L) mean(res$census$n_alive[res$census$phase == "interval" & res$census$time == t_end])
-n_s0 <- mean_n_end(r_o4_a0); n_s2 <- mean_n_end(r_o4_a2); n_s4 <- mean_n_end(r_o4_a4); n_s6 <- mean_n_end(r_o4_a6)
+ext_n_end <- function(res, t_end = 35L) res$census$n_alive[res$census$phase == "interval" & res$census$time == t_end]
+nv_0 <- ext_n_end(r_o4_a0); nv_2 <- ext_n_end(r_o4_a2); nv_4 <- ext_n_end(r_o4_a4); nv_6 <- ext_n_end(r_o4_a6)
+n_s0 <- mean(nv_0); n_s2 <- mean(nv_2); n_s4 <- mean(nv_4); n_s6 <- mean(nv_6)
+mcse_fn <- function(v) stats::sd(v) / sqrt(length(v))
+d_20 <- nv_2 - nv_0; d_40 <- nv_4 - nv_0; d_60 <- nv_6 - nv_0; d_64 <- nv_6 - nv_4
 
 # Native seasonal & annual coupled A4 vs A0 verification
 init_o4_nat <- build_seasonal_initial_state(600L, sched_op, incubation_months = 7L, include_eggs_in_population = TRUE)$population
@@ -993,7 +1034,7 @@ r_nat_o4_4 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
                               action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0.50, hydro_flow_window = FALSE, outage_prob = 0)),
   n_runs = 4L, seed = 102L
 ))
-n_nat_0 <- mean_n_end(r_nat_o4_0, 23L); n_nat_4 <- mean_n_end(r_nat_o4_4, 23L)
+n_nat_0 <- mean(ext_n_end(r_nat_o4_0, 23L)); n_nat_4 <- mean(ext_n_end(r_nat_o4_4, 23L))
 
 tape_o4_ann <- generate_exogenous_tapes(n_runs = 6L, n_steps = 5L, dt = 1.0, params = bundle$params, seed = 42L)
 init_o4_ann <- build_initial_population(800L, sched_op)
@@ -1009,13 +1050,14 @@ r_ann_o4_4 <- OpenPVA::run_scenario(OpenPVA::compile_scenario(
                      action = list(o2_inject_tpd = 0, farm_load_cut_frac = 0.50, hydro_flow_window = FALSE, outage_prob = 0)),
   n_runs = 6L, seed = 103L
 ))
-n_ann_0 <- mean_n_end(r_ann_o4_0, 4L); n_ann_4 <- mean_n_end(r_ann_o4_4, 4L)
+n_ann_0 <- mean(ext_n_end(r_ann_o4_0, 4L)); n_ann_4 <- mean(ext_n_end(r_ann_o4_4, 4L))
 
 utils::write.csv(
   data.frame(
-    action = c("A0_status_quo", "A2_o2_inject_10.3tpd", "A4_farm_cut_50pct", "A6_hydro_flow_window"),
-    seasonal_N_end_3yr = round(c(n_s0, n_s2, n_s4, n_s6), 2),
-    delta_vs_A0 = round(c(0, n_s2 - n_s0, n_s4 - n_s0, n_s6 - n_s0), 2),
+    action = c("A0_status_quo", "A2_o2_inject_10.3tpd", "A4_farm_cut_50pct", "A6_hydro_flow_window", "A6_minus_A4"),
+    seasonal_N_end_3yr = round(c(n_s0, n_s2, n_s4, n_s6, NA_real_), 2),
+    delta_vs_A0_or_contrast = round(c(0, mean(d_20), mean(d_40), mean(d_60), mean(d_64)), 2),
+    mcse_paired = round(c(0, mcse_fn(d_20), mcse_fn(d_40), mcse_fn(d_60), mcse_fn(d_64)), 2),
     stringsAsFactors = FALSE
   ),
   "outputs/v0/o4-coupled-contrasts.csv",
@@ -1030,11 +1072,12 @@ t19_ok <- scale_ok &&
   (n_nat_4 > n_nat_0) && (n_ann_4 > n_ann_0)
 
 add_res(assert_check(
-  "T19", "End-to-end DO-demography coupling & time scaling", t19_ok,
-  sprintf("scale_ok=%s; Sea3yr A0=%.1f, A2=%.1f (+%.1f), A4=%.1f (+%.1f), A6=%.1f (+%.1f); Nat=(%.1f->%.1f); Ann=(%.1f->%.1f)",
-          scale_ok, n_s0, n_s2, n_s2 - n_s0, n_s4, n_s4 - n_s0, n_s6, n_s6 - n_s0, n_nat_0, n_nat_4, n_ann_0, n_ann_4),
-  "m_step^7==m_target; A2, A4, A6 strictly > A0 across models", "1e-12 / strict >",
-  "DO stress integrates over exact exposure time scale and propagates into A2/A4/A6 trajectories"
+  "T19", "End-to-end DO-demography coupling, time scaling & MCSEs", t19_ok,
+  sprintf("scale=%s; A0=%.1f, A2-A0=+%.1f(%.1f), A4-A0=+%.1f(%.1f), A6-A0=+%.1f(%.1f), A6-A4=%.1f(%.1f); Nat=(%.1f->%.1f); Ann=(%.1f->%.1f)",
+          scale_ok, n_s0, mean(d_20), mcse_fn(d_20), mean(d_40), mcse_fn(d_40),
+          mean(d_60), mcse_fn(d_60), mean(d_64), mcse_fn(d_64), n_nat_0, n_nat_4, n_ann_0, n_ann_4),
+  "m_step^7==m_target; A2, A4, causal A6 > A0 across models with paired MCSE", "1e-12 / strict >",
+  "DO stress integrates over exact exposure time scale and propagates into A2/A4/causal-A6 trajectories"
 ))
 
 # ---------------------------------------------------------------------------
@@ -1134,42 +1177,45 @@ add_res(assert_check(
 ))
 
 # ---------------------------------------------------------------------------
-# T21: Empirical EPA/BEMP ingestion, MHOP 2025 timeline & V1 fold guard
+# T21: Empirical EPA/BEMP ingestion (Aug 2024 sonde), MHOP 2025 & V1 fold guard
 # ---------------------------------------------------------------------------
 do_mo <- utils::read.csv("data/historical-do-monthly.csv", stringsAsFactors = FALSE)
 tp_mo <- utils::read.csv("data/historical-temp-monthly.csv", stringsAsFactors = FALSE)
 st_map <- utils::read.csv("data/epa-bemp-site-mapping.csv", stringsAsFactors = FALSE)
+sv_eff <- utils::read.csv("data/historical-survey-effort.csv", stringsAsFactors = FALSE)
 
 bemp_months_n <- nrow(unique(do_mo[do_mo$n_sites_bemp > 0, c("year", "month")]))
 epa_years <- range(do_mo$year[do_mo$n_sites_epa > 0])
-aug_sep_gap <- all(do_mo$data_tier[do_mo$zone == "Harbour_All" & do_mo$year == 2021 & do_mo$month %in% c(8L, 9L)] == "gap_missing")
+aug_sep_recov <- all(do_mo$data_tier[do_mo$zone != "Harbour_All" & do_mo$year == 2021 & do_mo$month %in% c(8L, 9L)] == "empirical_sonde_direct")
 emp_22_deep <- h_frc$do_emp_deep_pct[h_frc$year == 2022 & h_frc$season == "cool"]
 emp_24_deep <- h_frc$do_emp_deep_pct[h_frc$year == 2024 & h_frc$season == "cool"]
 leak_rows <- h_aux[h_aux$status == "ACTIVE_TARGET" & h_aux$period %in% c("2021-2025", "2011-2025"), , drop = FALSE]
 
 t21_ok <- nrow(st_map) >= 40L && nrow(tp_mo) > 1000L && bemp_months_n == 169L &&
-  epa_years[1L] == 1993L && epa_years[2L] == 2026L && aug_sep_gap &&
-  sum(h_frc$do_data_tier %in% c("empirical_bemp_epa", "empirical_epa_sparse")) >= 40L &&
+  epa_years[1L] == 1993L && epa_years[2L] == 2026L && aug_sep_recov &&
+  sum(h_frc$do_data_tier %in% c("empirical_sonde_bemp", "empirical_sonde_direct", "empirical_bemp_epa", "empirical_epa_sparse")) >= 40L &&
   h_frc$mhop_injected_tpd[h_frc$year == 2025 & h_frc$season == "cool"] >= 2.0 &&
   (emp_24_deep - emp_22_deep) > 15.0 &&
   identical(as.integer(h_obs$net_deployments), c(328L, 380L, 420L, 300L, 315L, 424L)) &&
   identical(as.integer(h_obs$cpue_catches), c(158L, 45L, 24L, 57L, 101L, 105L)) &&
+  identical(as.integer(h_obs$spatial_catch_total), c(163L, 45L, 25L, 57L, 102L, 105L)) &&
   identical(as.integer(h_obs$length_sample_n), c(161L, 44L, 24L, 50L, 99L, 104L)) &&
   identical(as.integer(h_obs$juveniles_lt600mm_n), c(30L, 1L, 6L, 10L, 11L, 8L)) &&
-  max(abs(h_obs$wha_raw_catch_share - c(0.09, 0.18, 0.52, 0.39, 0.46, 0.44))) < 1e-9 &&
-  nrow(leak_rows) == 0L &&
+  max(abs(h_obs$wha_raw_catch_share - c(0.09, 0.18, 0.52, 0.39, 0.45, 0.44))) < 1e-9 &&
+  nrow(leak_rows) == 0L && nrow(sv_eff) == 6L &&
+  abs(h_aux$observed_value[h_aux$target_id == "telemetry_2019_km_surv_348d"] - 0.434) < 0.002 &&
   all(h_aux$status[grep("^mh_2014_share_", h_aux$target_id)] == "PROVISIONAL_POP_ALLOCATION_NOT_TARGET") &&
-  all(h_aux$status[grep("^mh_2014_raw_catch_share_", h_aux$target_id)] == "ACTIVE_TARGET")
+  all(h_aux$status[grep("^mh_2014_raw_catch_share_", h_aux$target_id)] == "INCLUDED_IN_SPATIAL_LIKELIHOOD_DO_NOT_DOUBLE_COUNT")
 
 add_res(assert_check(
-  "T21", "Empirical EPA/BEMP data, MHOP timeline & V1 fold integrity", t21_ok,
-  sprintf("BEMP_mo=%d, EPA=%d-%d, emp_frc=%d/42, 2025c_MHOP=%.2f, 22->24_deep=+%.1f pp, cv_leaks=%d",
-          bemp_months_n, epa_years[1], epa_years[2],
-          sum(h_frc$do_data_tier %in% c("empirical_bemp_epa", "empirical_epa_sparse")),
+  "T21", "Empirical EPA/BEMP/sonde data, Fig. 8 denominators & V1 fold guard", t21_ok,
+  sprintf("BEMP_mo=%d, sonde_AugSep21=%s, emp_frc=%d/42, 2025c_MHOP=%.2f, 22->24_deep=+%.1f pp, cv_leaks=%d",
+          bemp_months_n, aug_sep_recov,
+          sum(h_frc$do_data_tier %in% c("empirical_sonde_bemp", "empirical_sonde_direct", "empirical_bemp_epa", "empirical_epa_sparse")),
           h_frc$mhop_injected_tpd[h_frc$year == 2025 & h_frc$season == "cool"],
           emp_24_deep - emp_22_deep, nrow(leak_rows)),
-  "169 BEMP mo, 1993-2026 EPA, >=40/42 emp forcing, MHOP>=2.0, Woolley Table 1 exact, 0 leaks", "exact",
-  "Empirical EPA/BEMP DO & temp, Ross 2026 MHOP timeline, Woolley denominators, and CV fold locks verified"
+  "169 BEMP mo, Aug-Sep21 recovered, >=40/42 emp forcing, Fig8 totals=(163..105), 0 leaks", "exact",
+  "Aug 2024 direct sonde, Ross 2026 MHOP timeline, Fig. 8 totals (2024 WHA=45%), and deduplicated CV locks verified"
 ))
 
 # ---------------------------------------------------------------------------
@@ -1207,6 +1253,130 @@ add_res(assert_check(
           v25_acc_ok, v25_hatched, f_a2_def, f_a2_max),
   "reconciled=TRUE, hatched>0, f_A2=(0.15474, 0.44800)", "1e-12 / exact",
   "Corrected V25-01 reprex compiles/hatches natively and O3-O4 structural equilibrium bound matches analytically"
+))
+
+# ---------------------------------------------------------------------------
+# T23: Aug 2024 sonde recovery, logger vs cast discrepancy & Moreno 2020 KM
+# ---------------------------------------------------------------------------
+mf_v1 <- utils::read.csv("data/historical-forcing-monthly-2011-2025.csv", stringsAsFactors = FALSE)
+lm_v1 <- utils::read.csv("data/historical-logger-monthly.csv", stringsAsFactors = FALSE)
+ld_v1 <- utils::read.csv("data/logger-vs-profile-diagnostics.csv", stringsAsFactors = FALSE)
+sonde_cells <- sum(mf_v1$zone != "Harbour_All" & mf_v1$primary_sat_source == "direct_sonde_odosat_aug2024")
+sonde_mo <- nrow(unique(mf_v1[mf_v1$zone != "Harbour_All" & mf_v1$primary_sat_source == "direct_sonde_odosat_aug2024", c("year", "month")]))
+wha_apr19_log <- ld_v1[ld_v1$zone == "MH_WHA" & ld_v1$year == 2019L & ld_v1$month == 4L & ld_v1$depth_label == "10m", , drop = FALSE]
+km_res <- kaplan_meier_telemetry()
+
+t23_ok <- sonde_mo == 154L && sonde_cells == 1386L && nrow(mf_v1) == 2052L &&
+  nrow(lm_v1) >= 350L && nrow(ld_v1) >= 400L && nrow(wha_apr19_log) >= 1L &&
+  abs(wha_apr19_log$diff_logger_minus_profile_mgl[1L]) > 3.0 &&
+  abs(km_res$km_surv - 0.4338843) < 1e-4 && abs(km_res$km_se - 0.1162383) < 1e-4 &&
+  abs(km_res$all_exits_survive - 0.56) < 1e-4 && abs(km_res$grant_imputation_surv - 0.44) < 1e-4 &&
+  abs(km_res$in_array_surv - 0.3888889) < 1e-4 && abs(km_res$implied_excess_mort_km - 0.3861963) < 1e-3
+
+add_res(assert_check(
+  "T23", "Aug 2024 sonde 154/154, logger diagnostics & Moreno Table 2 KM", t23_ok,
+  sprintf("sonde=%d/154 (%d cells), log_apr19_diff=%.2f mg/L, KM=%.4f +/- %.4f (exc=%.4f)",
+          sonde_mo, sonde_cells, wha_apr19_log$diff_logger_minus_profile_mgl[1L],
+          km_res$km_surv, km_res$km_se, km_res$implied_excess_mort_km),
+  "154 mo / 1386 cells, logger diff >3 mg/L, KM=0.4339 +/- 0.1162", "exact / 1e-3",
+  "Direct sonde %sat, 2019 WHA logger vs cast divergence, and individual KM survival reproduced cleanly"
+))
+
+# ---------------------------------------------------------------------------
+# T24: Phase 3C.1 five implementation defect regressions (native H, 2D depth, VBGF selectivity)
+# ---------------------------------------------------------------------------
+init_h <- build_seasonal_initial_state(600L, sched_op, 7L, include_eggs_in_population = TRUE)$population
+h_ends <- vapply(c(0.30, 0.55, 0.70), function(H_val) {
+  m_h <- build_seasonal_native_model(bundle, sched_op, n_years = 2L, init_pop = init_h,
+                                     enable_survey = FALSE, overrides = list(egg_hatch_surv_benign = H_val))
+  r_h <- OpenPVA::run_scenario(OpenPVA::compile_scenario(m_h, n_runs = 2L, seed = 321L))
+  mean(r_h$census$n_alive[r_h$census$phase == "interval" & r_h$census$time == 23L])
+}, numeric(1L))
+h_mono_ok <- (h_ends[2L] > h_ends[1L]) && (h_ends[3L] > h_ends[2L])
+
+st2d_nat <- build_seasonal_initial_state(bundle$params$n0_2014_free_swimming, sched_op, 7L, deep_share = 0.20, include_eggs_in_population = TRUE)$population
+st2d_glob <- build_seasonal_initial_state(bundle$params$n0_2014_free_swimming, sched_op, 7L, deep_share = 0.20, include_eggs_in_population = FALSE)$capsules
+em_nat <- st2d_nat$stage == "egg"
+z_sh_nat <- tapply(st2d_nat$depth_stratum[em_nat] == ">15m", st2d_nat$patch[em_nat], mean)
+z_sh_glob <- tapply(st2d_glob$depth_stratum == ">15m", st2d_glob$patch, mean)
+z_bal_ok <- max(abs(c(z_sh_nat, z_sh_glob) - 0.20)) < 0.02
+
+# Unified monthly VBGF survey selectivity test (zero mean discrepancy across global vs native fish vector)
+sel_mlt <- build_monthly_life_table(sched_op, incubation_months = 7L)
+p_n_test <- init_h
+fs_mask <- p_n_test$stage == "free_swimming"
+p_n_test$tl_mm <- ifelse(
+  fs_mask,
+  .compute_monthly_tl_vec(p_n_test$sex, p_n_test$age - 7L, sched_op),
+  0.0
+)
+p_juv_g <- stats::plogis(bundle$params$cpue_selectivity_slope * (.compute_monthly_tl_vec(p_n_test$sex[fs_mask], p_n_test$age[fs_mask] - 7L, sched_op) - bundle$params$cpue_selectivity_l50_mm))
+p_juv_n <- stats::plogis(bundle$params$cpue_selectivity_slope * (p_n_test$tl_mm[fs_mask] - bundle$params$cpue_selectivity_l50_mm))
+sel_parity_ok <- max(abs(p_juv_g - p_juv_n)) < 1e-12
+
+t24_ok <- h_mono_ok && z_bal_ok && sel_parity_ok
+add_res(assert_check(
+  "T24", "Phase 3C.1 defect regressions: native H, 2D zone-depth & monthly TL", t24_ok,
+  sprintf("native_H_ends=(%.1f, %.1f, %.1f), max_zone_depth_err=%.4f, sel_diff=%.1e",
+          h_ends[1], h_ends[2], h_ends[3], max(abs(c(z_sh_nat, z_sh_glob) - 0.20)), max(abs(p_juv_g - p_juv_n))),
+  "strict H monotonicity, zone deep shares within 0.02 of 0.20, zero selectivity mismatch", "<0.02 / <1e-12",
+  "Native H override propagates into trajectory, 2D stratified initialization balances zones, and survey TL uses unified monthly VBGF"
+))
+
+# ---------------------------------------------------------------------------
+# T25: Monthly vs seasonal Aug 2022-Feb 2023 hatch exposure & V1 growth parity
+# ---------------------------------------------------------------------------
+v1_frc <- load_v1_monthly_forcing()
+hatch_cmp <- compute_cohort_monthly_vs_seasonal_hatch(v1_frc, bundle$params)
+v1_frc_ben <- v1_frc; v1_frc_ben$gillnet_mort_annual[] <- 0.0
+ctx_ben <- .build_v1_static_context(bundle, v1_frc_ben)
+sim_ben <- simulate_v1_monthly_trajectory(ctx_ben, "H0", c(log_n2005 = log(1500), log_q0 = log(0.00018)))
+v1_lam_eff <- (sim_ben$pred_cpue_rate[2L] / sim_ben$pred_cpue_rate[1L])^(1 / 7)
+v1_lam_lt <- ctx_ben$mlt$life_table$lambda^12
+t25_ok <- abs(hatch_cmp$cum_surv_monthly - 0.408) < 0.02 &&
+  abs(hatch_cmp$cum_surv_seasonal - 0.536) < 0.02 &&
+  (hatch_cmp$cum_surv_seasonal - hatch_cmp$cum_surv_monthly) > 0.10 &&
+  abs(v1_lam_eff - v1_lam_lt) < 1e-4
+
+add_res(assert_check(
+  "T25", "Monthly vs seasonal WHA hatch exposure & V1 trajectory growth parity", t25_ok,
+  sprintf("hatch_mo=%.4f vs seas=%.4f (diff=+%.4f); V1_lam=%.6f vs mlt=%.6f (diff=%.1e)",
+          hatch_cmp$cum_surv_monthly, hatch_cmp$cum_surv_seasonal,
+          hatch_cmp$cum_surv_seasonal - hatch_cmp$cum_surv_monthly,
+          v1_lam_eff, v1_lam_lt, abs(v1_lam_eff - v1_lam_lt)),
+  "monthly ~0.408 vs seasonal ~0.536, V1 lambda match <1e-4", "<0.02 / 1e-4",
+  "Monthly hypoxia dips drive ~12.8 pp lower hatch survival than seasonal medians; V1 stepping matches OpenPVA life-table growth"
+))
+
+# ---------------------------------------------------------------------------
+# T26: Synthetic hypothesis-recovery pipeline outputs & CKMR blindness audit
+# ---------------------------------------------------------------------------
+syn_files <- file.path("outputs/v1_synthetic", c(
+  "confusion-matrix.csv", "survival-set-matrix.csv", "parameter-recovery.csv",
+  "predictive-calibration.csv", "false-rejection-rates.csv", "telemetry-censoring-sensitivity.csv"
+))
+syn_exists <- all(file.exists(syn_files))
+t26_ok <- FALSE
+t26_obs <- "missing outputs/v1_synthetic CSVs"
+if (syn_exists) {
+  cf_df <- utils::read.csv(syn_files[1L], stringsAsFactors = FALSE)
+  pr_df <- utils::read.csv(syn_files[3L], stringsAsFactors = FALSE)
+  pc_df <- utils::read.csv(syn_files[4L], stringsAsFactors = FALSE)
+  fr_df <- utils::read.csv(syn_files[5L], stringsAsFactors = FALSE)
+  diag_acc <- mean(diag(as.matrix(cf_df[, -1L])))
+  conv_all <- all(pr_df$conv_rate == 1.0)
+  emp_rej_ok <- all(abs(fr_df$rej_rate_emp_null95[fr_df$is_matched_truth] - 0.05) <= 0.01)
+  cov_ok <- mean(c(pc_df$true_cpue_cov95, pc_df$true_juv_cov95, pc_df$true_wha_cov95)) > 0.85
+  t26_ok <- nrow(cf_df) == 7L && conv_all && emp_rej_ok && cov_ok && all(is.na(ckmr_rows$observed_value))
+  t26_obs <- sprintf("6 CSVs ok; mean_diag=%.3f, HM_win=%.2f, HQ_win=%.2f, mean_cov95=%.3f, conv=100%%, CKMR_NA=TRUE",
+                     diag_acc, cf_df$win_HM[cf_df$true_hyp == "HM"], cf_df$win_HQ[cf_df$true_hyp == "HQ"],
+                     mean(c(pc_df$true_cpue_cov95, pc_df$true_juv_cov95, pc_df$true_wha_cov95)))
+}
+add_res(assert_check(
+  "T26", "Synthetic hypothesis-recovery pipeline & CKMR lock completeness", t26_ok,
+  t26_obs,
+  "All 6 CSVs present, 100% convergence, calibrated empirical null alpha=0.05, mean coverage >0.85, CKMR NA", "exact",
+  "980-fit synthetic recovery experiment complete and audited strictly ahead of real-data H0-HX fitting"
 ))
 
 # Write artifacts for reporting

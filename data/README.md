@@ -6,26 +6,19 @@ Never commit raw third-party PDFs, bulk source workbooks (`> ~1 MB`, kept exclus
 
 ## Schema & Provenance Notes
 
-### `data/parameter-evidence.csv`
-- **Schema:** `parameter,value,type,unit,plausible_min,plausible_max,evidence_tier,source,notes` (`59` parameters: `43` provisional Phase 1 reference values + `16` Phase 2 structural/observation/oxygenation/genetics parameters).
-- Compatible directly with `OpenPVA::pva_model(params = read.csv("data/parameter-evidence.csv"))` and `OpenPVA::describe_parameters()`.
-- **Note on `inbreeding_lethal_equivalents`:** Direct inspection of `OpenPVA::inbreeding_multiplier()` confirms `exp(-lethal_equivalents * inbreeding)`, so the parameter is the **haploid slope $\beta = 2B/2$** (`0.0` purged reference; `1.57`, `3.145`, and `6.00` corresponding to diploid lethal equivalents $2B = 3.14, 6.29, 12.0$).
+### `data/parameter-evidence.csv` & `data/vital-rates.csv`
+- **`parameter-evidence.csv`** (`59` parameters: `43` Phase 1 reference + `16` Phase 2 structural/observation/oxygenation/genetics parameters), directly compatible with `OpenPVA::pva_model()` and `describe_parameters()`. Note `inbreeding_lethal_equivalents` encodes the **haploid slope $\beta = 2B/2$** matching `OpenPVA::inbreeding_multiplier()`.
+- **`vital-rates.csv`** (`28` rows: ages `0–13` `"F"`/`"M"`). Static egg/hatchling columns are deterministic reference benchmarks (`E = 24, H = 0.55, b = 0.85`). Model builders (`R/parameters.R`) compute survival, maturation hazards, fecundity, longevity (`10 / 13 / 17 yr`), and matched-productivity archetypes dynamically from resolved parameters with **zero silent $J$ compensation** during perturbations.
 
-### `data/vital-rates.csv`
-- **Schema:** `age_min,age_max,sex,tl_mm_vbgf,p_surv_benign,p_surv_uncapped,p_mature,p_mature_hazard,p_mature_vbgf,eggs_per_female,hatchlings_benign,hatchlings_operational,hatchlings_if_mature,grant2023_p_surv,grant2023_p_surv_uncapped` (`28` rows: ages `0–13` with terminal `13..Inf` cap for `"F"` and `"M"`).
-- **Dynamic binding rule:** Static egg/hatchling columns are deterministic reference benchmarks at `E = 24.0`, `H = 0.55`, `b = 0.85`. Simulation builders (`R/parameters.R`) compute survival, maturation hazards, fecundity, longevity (`10 / 13 / 17 yr`), and optional matched-productivity archetypes dynamically from resolved parameters before building models, with **zero silent $J$ compensation** when `E` or `H` is perturbed during scenario runs.
+### Environmental & Logger Data (`data/historical-*.csv`, `data/epa-bemp-site-mapping.csv`) *(Phase 3B.1–3C.1)*
+- **`data/epa-bemp-site-mapping.csv`:** Coordinate-based mapping (`BEMP_DO`, `EPA_DO`, `BEMP_EPA_TEMP`) to `MH_SwanBasin`, `MH_TableHead`, `MH_WHA`, or `MH_Pre2002_Unlocated` (`Harbour_All` only).
+- **`data/historical-forcing-monthly-2011-2025.csv`** *(New in Phase 3C.1, `2,052` rows):* Zone × month × depth-stratum (`0-5m`, `5-15m`, `>15m`) monthly DO (`% sat`), temperature (`°C`), MHOP (`t/d`), and gillnet closures (`Oct 2011–Dec 2025`). Uses the Aug 2024 EPA BEMP `sonde data` worksheet as primary direct `ODOsat` (`154/154` months, `1,386/1,386` cells, recovering `Aug–Sep 2021` & `May 2023`) and zone-calibrated Benson–Krause conversions (`~26.2–26.9 PSU` at `5–15 m`, eliminating the previous `-3.73 pp` TH/SB bias) for `Aug 2024–Dec 2025`. Produced deterministically & idempotently by `scripts/ingest_epa_bemp_data.py`.
+- **`data/historical-do-monthly.csv` & `data/historical-temp-monthly.csv`:** Zone/Harbour-level monthly DO (`% sat` + `mg/L`) and temperature summaries (`1993–2026`).
+- **`data/historical-logger-monthly.csv` (`395` rows) & `data/logger-vs-profile-diagnostics.csv` (`464` rows)** *(New in Phase 3C.1):* Continuous mooring logger aggregates (`WHA`, `NearFarm`, `KellyChannel`, `KingRiver`, `GordonRiver`, `2014–2025`) and paired comparison metrics vs. BEMP profile casts (documenting e.g. `2019-04-27` `WHA 10 m` `2.06 mg/L` vs. `WH2/WHN` `6.74/6.73 mg/L`).
+- **`data/historical-forcing-2005-2025.csv` (`42` rows):** Semi-annual `2005–2025` forcing (`40/42` empirical DO rows; Ross et al. 2026 MHOP timeline including `2025 cool >= 2.26 t/d`).
 
-### `data/epa-bemp-site-mapping.csv` *(Phase 3B.1)*
-- Explicit mapping of EPA & BEMP monitoring sites (`BEMP_DO`, `EPA_DO`, `BEMP_EPA_TEMP`) using workbook coordinates to `MH_SwanBasin`, `MH_TableHead`, `MH_WHA`, or `MH_Pre2002_Unlocated` (`1993–2001` MLRRDP sites lacking coordinates, included in `Harbour_All` only). Produced deterministically by `scripts/ingest_epa_bemp_data.py`.
-
-### `data/historical-do-monthly.csv` & `data/historical-temp-monthly.csv` *(Phase 3B.1)*
-- Zone × month × depth-stratum (`0-5m`, `5-15m`, `>15m`) aggregates of QC-screened public EPA (`1993–2026`, `% sat` + `mg/L`) and BEMP (`169/171` months `Oct 2011–Dec 2025`, missing `Aug–Sep 2021` flagged `gap_missing`; `mg/L` plus Benson–Krause `% sat` calibrated against overlapping EPA WHA profiles with `0.49% sat` RMSE at `>15 m`).
-
-### `data/historical-forcing-2005-2025.csv`
-- Semi-annual `2005–2025` forcing (`42` rows: Austral Warm `Nov–Apr`, Cool `May–Oct`). In Phase 3B.1, **`40/42` rows** replace provisional proxies with direct empirical EPA/BEMP depth-stratum DO & temperature medians (preserving `reconstructed_proxy_gap` only on unsampled `2005 cool` & `2010 warm`), and `mhop_injected_tpd` reflects Ross et al. (2026, pp. 21 & 49) trials and continuous `~3.5 t/d` operation from `5 July 2025` (`>= 2.26 t/d` for `2025 cool`).
-
-### `data/historical-observations.csv`
-- Standardised IMAS gillnet series (`6` rows: `2014`, `2021–2025`) with exact Table 1 / Figs. 2 & 8 sample denominators (`net_deployments`, `cpue_catches`, `length_sample_n`, `juveniles_lt600mm_n`, `wha_raw_catch_share`), `cpue_se_interpretation = seasonal_variability`, and `age_length_dependence_flag`.
-
-### `data/historical-auxiliary-targets.csv`
-- `15` rows separating fold-safe targets (`2014` Chao `Mth`, `2019` telemetry, `2014` observed `68/23/9` raw catch shares) from `cv_fold_scope = full_sample_only_exclude_from_split_cv` (`2021–2025` recaptures, `2011–2025` sex ratio), `PROVISIONAL_POP_ALLOCATION_NOT_TARGET` (`55/25/20`), and **3 `LOCKED_OUT_OF_SAMPLE` CSIRO NESP 4.25 CKMR rows** (`observed_value = NA`). See [`docs/evidence/v1-historical-data.md`](../docs/evidence/v1-historical-data.md).
+### Survey Effort, Monitoring & Individual Telemetry (`V1`) *(Phase 3C.1)*
+- **`data/historical-survey-effort.csv`** *(New in Phase 3C.1, `6` rows):* Predictor-only Woolley et al. (2026) survey schedule (`cpue_deployments`, `mean_soak_hours`, `seasons_sampled_list`, `sampling_window_predictor`), strictly segregated from `observed_peak_season_eval`.
+- **`data/historical-observations.csv` (`6` rows: `2014, 2021–2025`):** Standardised CPUE catches (`158, 45, 24, 57, 101, 105`), Figure 8 raw spatial totals (`163, 45, 25, 57, 102, 105`), length samples (`161, 44, 24, 50, 99, 104`), `<600 mm` juveniles (`30, 1, 6, 10, 11, 8`), and exact zone catch shares (`2024 WHA = 45%`).
+- **`data/telemetry-2019-individuals.csv`** *(New in Phase 3C.1, `25` rows):* Individual follow-up days and fates (`MS06–MS30`, `11` dead, `7` exited/censored, `7` survived) transcribed verbatim from Moreno et al. (2020) Table 2 (`FRDC 2016-068`), supporting Kaplan–Meier (`0.4339 ± 0.1162 SE`) and event-time survival likelihoods.
+- **`data/historical-auxiliary-targets.csv` (`15` rows):** Separates `ACTIVE_TARGET` (`2014` Chao `Mth`, `2019` KM survival `0.434`), `INCLUDED_IN_SPATIAL_LIKELIHOOD_DO_NOT_DOUBLE_COUNT` (`2014` spatial split), `FULL_SAMPLE_ONLY_SPANS_CV_FOLDS` (`10/10` recaptures, `389/791` sex ratio), `PROVISIONAL_POP_ALLOCATION_NOT_TARGET` (`55/25/20`), and **3 `LOCKED_OUT_OF_SAMPLE` CSIRO NESP 4.25 CKMR rows** (`observed_value = NA`). See [`docs/evidence/v1-historical-data.md`](../docs/evidence/v1-historical-data.md).
