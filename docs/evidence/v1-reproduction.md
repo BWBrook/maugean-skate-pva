@@ -15,6 +15,20 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 Use a single worker on Windows. The studies use separate deterministic seeds per task. Worker counts in the examples suit a multicore research server. Full recovery, repeated refitting, integration and stress checks can take hours. The tracked compact summaries allow inspection and plotting without those computations.
 
+## One-command public check
+
+The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and four design documents against the [checksum list](v1-record-sha256.csv). It then runs 12 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer and oxygen tests. No files are downloaded.
+
+```sh
+Rscript --vanilla scripts/check_public_evidence.R
+```
+
+- `--records` checks only the bytes in the listed files using base R 4.6.2. Preserve original line endings when checking out the repository.
+- `--git` also compares each digest with the blob at the listed commit. This option needs Git history. Use `--records --git` for a quick provenance check in a clone.
+- `--smoke` adds five short runs, including the compiled rank calculation. These require a C compiler and write to ignored working directories. They exercise the pipeline without reproducing the large simulations.
+
+The checksum list was created after the experiments. The table records point to the first deposit in the forecast, training or scoring commit. The four designs are the pre-fit V1 protocol, the amended plan for the independent replication, the individual replay and the station substitutions. Hashes can establish agreement with those files. They cannot establish who had seen the data. The dated [comparison record](ckmr-preregistration-lock.md) describes exposure and chronology. Leave the design documents and forecasts intact when appending later work.
+
 ## Fast checks
 
 ```sh

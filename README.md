@@ -18,13 +18,13 @@ The [six-survey assessment](docs/evidence/v1-hindcast-report.md) separates a ris
 
 ## Reproduce the work
 
-Use [OpenPVA v2.4.0 at the pinned commit](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2) and R 4.6.2 for the recorded runs. The [execution guide](docs/evidence/v1-reproduction.md) covers an isolated installation, quick checks, large experiments and the order of the forecast and scoring steps. With the pinned R library active the following checks need only the tracked files.
+Use [OpenPVA v2.4.0 at the pinned commit](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2) and R 4.6.2 for the recorded runs. The [execution guide](docs/evidence/v1-reproduction.md) covers an isolated installation, quick checks, large experiments and the order of the forecast and scoring steps. With the pinned R library active, one offline command checks the historical records and runs 12 analytical tests using only the tracked files.
 
 ```sh
-Rscript --vanilla scripts/check_v1.R
-Rscript --vanilla scripts/check_v1_protocol.R
-Rscript --vanilla scripts/check_v1_external.R
+Rscript --vanilla scripts/check_public_evidence.R
 ```
+
+Use `--records --git` to compare the 32 recorded files with their original commits in a full checkout, or `--smoke` to add five small end-to-end runs. The latter requires a C compiler.
 
 The [data dictionary](data/README.md) explains the derived inputs and public source checksums. Model code is in [R/](R/) and drivers in [scripts/](scripts/). Third-party documents, raw workbooks, local material and regenerable bulk outputs stay outside Git.
 
