@@ -1,17 +1,13 @@
 #!/usr/bin/env Rscript
-# Executable V0 Acceptance Suite (Tests T01-T12) for the Maugean Skate PVA
-# Verifies OpenPVA v2.4.0 release commit 4ae7f58, analytical benchmarks, all five
+# Executable V0 Acceptance Suite (Tests T01-T28) for the Maugean Skate PVA
+# Checks the OpenPVA v2.4.0 API and function bodies, analytical benchmarks, all five
 # adviser corrections, strict cohort accounting, isolation/observation invariance,
 # serial/parallel fixed-seed parity, and lifecycle diagram rendering.
 
-source("R/parameters.R")
-source("R/diagnostics.R")
-source("R/environment_tapes.R")
-source("R/harbour_physics.R")
+source("scripts/v1_setup.R")
 source("R/model_annual.R")
-source("R/model_seasonal.R")
 source("R/model_seasonal_native.R")
-source("R/historical_v1.R")
+source("scripts/check_v1.R")
 
 dir.create("outputs/v0", recursive = TRUE, showWarnings = FALSE)
 dir.create("docs/figures", recursive = TRUE, showWarnings = FALSE)
@@ -21,7 +17,7 @@ add_res <- function(row) {
   results[[length(results) + 1L]] <<- row
 }
 
-cat("=== Maugean Skate PVA Phase 3A V0 Acceptance Suite ===\n")
+cat("=== Maugean Skate PVA V0 and V1 acceptance suite ===\n")
 
 # ---------------------------------------------------------------------------
 # T01: OpenPVA v2.4.0 release commit provenance & data validation
@@ -34,12 +30,16 @@ pm_expected <- c(
   "name", "dt", "pedigree", "n_loci", "mate_field", "initial_census"
 )
 bundle <- load_skate_parameters()
+signature <- v1_engine_fingerprint()
+reference_hash <- "82376fe5803cb85419127a14ad1461c8137ba675fca24f786455b9034fd88465"
 t01_ok <- identical(pkg_ver, "2.4.0") && has_crc && identical(pm_formals, pm_expected) &&
-  nrow(bundle$param_table) == 59L && nrow(bundle$rates_table) == 28L
+  unname(signature["sha256"]) == reference_hash &&
+  nrow(bundle$param_table) == 81L && nrow(bundle$rates_table) == 28L
 add_res(assert_check(
   "T01", "Engine provenance & data validation", t01_ok,
-  sprintf("OpenPVA=%s, crc=%s, params=%d, rates=%d", pkg_ver, has_crc, nrow(bundle$param_table), nrow(bundle$rates_table)),
-  "OpenPVA=2.4.0 (4ae7f58 API), params=59, rates=28", "exact",
+  sprintf("OpenPVA=%s, crc=%s, params=%d, rates=%d, functions=%s, sha256=%s", pkg_ver, has_crc,
+          nrow(bundle$param_table), nrow(bundle$rates_table),signature["count"],signature["sha256"]),
+  "OpenPVA=2.4.0 (4ae7f58 API), params=81, rates=28", "exact",
   "Verified v2.4.0 tag API signatures and validate_age_sex_table() across all 12 rate columns"
 ))
 
@@ -97,50 +97,62 @@ add_res(assert_check(
 # ---------------------------------------------------------------------------
 re_0 <- exact_renewal_lambda(sched_op, delay_years = 0)
 re_7 <- exact_renewal_lambda(sched_op, delay_years = 7 / 12)
+n_clock <- 512L
+clock_workers <- v1_workers(commandArgs(trailingOnly = TRUE))
+clock_growth <- function(res, steps_per_year) {
+  cns <- res$census
+  cns <- cns[cns$phase == "interval" & (cns$time + 1L) %% steps_per_year == 0L, ]
+  stopifnot(nrow(cns) == 10L*n_clock, all(cns$n_alive > 0))
+  estimate_ibm_growth_rate(cns, t_min_years = 2, t_max_years = 10, dt_years = 1/steps_per_year)
+}
 
 init_ann <- build_initial_population(3177L, sched_op, age_months_offset = 0L)
 m_ann_ben <- build_annual_model(bundle, sched_op, n_steps = 10L, init_pop = init_ann,
                                 enable_dispersal = TRUE, enable_survey = FALSE)
 res_ann_ben <- OpenPVA::run_scenario(
-  OpenPVA::compile_scenario(m_ann_ben, n_runs = 80L, seed = 101L),
-  parallel = TRUE, workers = 2L
+  OpenPVA::compile_scenario(m_ann_ben, n_runs = n_clock, seed = 101L),
+  parallel = clock_workers > 1L, workers = clock_workers
 )
-g_ann <- estimate_ibm_growth_rate(res_ann_ben$census, t_min_years = 2, t_max_years = 10, dt_years = 1)
+g_ann <- clock_growth(res_ann_ben, 1L)
 
 m_sea0 <- build_seasonal_model(bundle, sched_op, n_years = 10L, incubation_months = 0L,
                                laying_mode = "birthday", enable_dispersal = TRUE, enable_survey = FALSE)
 res_sea0 <- OpenPVA::run_scenario(
-  OpenPVA::compile_scenario(m_sea0, n_runs = 80L, seed = 102L),
-  parallel = TRUE, workers = 2L
+  OpenPVA::compile_scenario(m_sea0, n_runs = n_clock, seed = 102L),
+  parallel = clock_workers > 1L, workers = clock_workers
 )
-g_sea0 <- estimate_ibm_growth_rate(res_sea0$census, t_min_years = 1, t_max_years = 10, dt_years = 1 / 12)
+g_sea0 <- clock_growth(res_sea0, 12L)
 
 m_sea7 <- build_seasonal_model(bundle, sched_op, n_years = 10L, incubation_months = 7L,
                                laying_mode = "birthday", enable_dispersal = TRUE, enable_survey = FALSE)
 res_sea7 <- OpenPVA::run_scenario(
-  OpenPVA::compile_scenario(m_sea7, n_runs = 80L, seed = 103L),
-  parallel = TRUE, workers = 2L
+  OpenPVA::compile_scenario(m_sea7, n_runs = n_clock, seed = 103L),
+  parallel = clock_workers > 1L, workers = clock_workers
 )
-g_sea7 <- estimate_ibm_growth_rate(res_sea7$census, t_min_years = 1, t_max_years = 10, dt_years = 1 / 12)
+g_sea7 <- clock_growth(res_sea7, 12L)
 
 diff_ann_sea0 <- g_ann$mean_r - g_sea0$mean_r
 se_diff_0 <- sqrt(g_ann$mcse_r^2 + g_sea0$mcse_r^2)
+ci_clock <- unname(t.test(g_ann$per_run_r, g_sea0$per_run_r, conf.level = .95)$conf.int)
+utils::write.csv(data.frame(run = seq_len(n_clock), annual = g_ann$per_run_r,
+                             monthly0 = g_sea0$per_run_r, monthly7 = g_sea7$per_run_r),
+                 "outputs/v0/clock-growth.csv", row.names = FALSE)
 t04_ok <- abs(re_0$lambda - 1.10685) < 1e-4 && abs(re_7$lambda - 1.09765) < 1e-4 &&
   abs(re_7$R0 - 1.97429) < 1e-4 &&
   abs(g_ann$mean_r - re_0$r) < 0.002 &&
   abs(g_sea0$mean_r - re_0$r) < 0.002 &&
-  abs(diff_ann_sea0) < 0.002 &&
+  all(abs(ci_clock) < 0.002) &&
   abs(g_sea7$mean_r - re_7$r) < 0.002 &&
   (g_sea7$mean_r < g_ann$mean_r - 0.004)
 
 add_res(assert_check(
   "T04", "Corrected dual-clock parity (0-mo & 7-mo)", t04_ok,
-  sprintf("ann=%.5f (+-%.5f), sea0=%.5f (+-%.5f), diff=%.5f (+-%.5f), sea7=%.5f (+-%.5f vs %.5f)",
+  sprintf("ann=%.5f (+-%.5f), sea0=%.5f (+-%.5f), diff=%.5f (+-%.5f), 95%% CI [%.5f, %.5f], sea7=%.5f (+-%.5f vs %.5f)",
           g_ann$mean_r, g_ann$mcse_r, g_sea0$mean_r, g_sea0$mcse_r,
-          diff_ann_sea0, se_diff_0, g_sea7$mean_r, g_sea7$mcse_r, re_7$r),
+          diff_ann_sea0, se_diff_0, ci_clock[1], ci_clock[2], g_sea7$mean_r, g_sea7$mcse_r, re_7$r),
   sprintf("ann/sea0=%.5f, sea7=%.5f (lam=1.09765, R0=1.97429)", re_0$r, re_7$r),
-  "|Delta r| < 0.002",
-  "80-rep monthly eigenvector initialization passes 0-delay and 7-month renewal targets"
+  "Annual-minus-zero-delay 95% MC interval inside +/-0.002",
+  "512 runs per clock. Aligned November censuses from years 2 through 10"
 ))
 
 # ---------------------------------------------------------------------------
@@ -418,7 +430,7 @@ add_res(assert_check(
   sprintf("early=%d/%d, dams_t>=1=%d, h7_intact=%.1f, h7_nodam=%.1f (exp %.1f), post_1mo=%.4f (exp %.4f)",
           early_hatch_intact, early_hatch_nodam, dams_after_rem,
           mean(h7_intact), mean(h7_nodam), exp_h7, realized_post_hatch, exp_post_hatch),
-  "0 hatch <7mo, identical hatch without dams, exact post-hatch S0^(1/12)", "< 150 eggs / 0.005 S",
+  "0 hatch <7mo, consistent mean hatch without dams, post-hatch S0^(1/12)", "< 150 eggs / 0.005 S",
   "Eggs never hatch before 7 months and survive independently after 100% dam removal"
 ))
 
@@ -608,7 +620,7 @@ add_res(assert_check(
   "T13", "Parameter binding & zero silent J compensation", t13_ok,
   sprintf("%d/%d checks true; J_at_H568=%.6f, lam_at_H568=%.5f, disp0_moves=(%d,%d)",
           sum(pert_checks), length(pert_checks), sc_h$params$J, lt_h$lambda, n_disp_d0, n_disp_sea_d0),
-  "10/10 directionally valid + J preserved + 0 dispersal moves at disp=0", "exact",
+  "11/11 directionally valid + J preserved + 0 dispersal moves at disp=0", "exact",
   "E/H/b/disp/max_age/female_prob/n0 propagate cleanly from bundle$params & overrides without compensating J"
 ))
 
@@ -908,13 +920,14 @@ for (ti in 1:6) {
   is_rec <- ti <= 4L
   ts_w <- list(
     z_basin = if (is_rec) 2.2 else -1.5, z_inflow = if (is_rec) 2.2 else -1.5,
-    river_flow_m3s = if (is_rec) 390 else 80, halocline_m = if (is_rec) 8.5 else 4.0,
+    river_flow_m3s = if (is_rec) 80 else 390, halocline_m = if (is_rec) 4.0 else 8.5,
     temp_c = if (is_rec) 11.5 else 17.5, u_outage = 0.9
   )
   rw <- simulate_harbour_oxygen(ts_w, st_w_trace, "O4", "wallis_lower",
                                 list(o2_inject_tpd = 0, farm_load_cut_frac = 0.50, outage_prob = 0),
                                 bundle$params, dt = 1 / 12)
   st_w_trace <- rw$state_phys
+  stopifnot(identical(rw$ledger$recharge_open, is_rec))
   w_err[ti] <- rw$ledger$o2_mass_closure_err_t
   w_degas[ti] <- rw$ledger$o2_degas_or_floor_tpd
 }
@@ -1189,7 +1202,9 @@ epa_years <- range(do_mo$year[do_mo$n_sites_epa > 0])
 aug_sep_recov <- all(do_mo$data_tier[do_mo$zone != "Harbour_All" & do_mo$year == 2021 & do_mo$month %in% c(8L, 9L)] == "empirical_sonde_direct")
 emp_22_deep <- h_frc$do_emp_deep_pct[h_frc$year == 2022 & h_frc$season == "cool"]
 emp_24_deep <- h_frc$do_emp_deep_pct[h_frc$year == 2024 & h_frc$season == "cool"]
-leak_rows <- h_aux[h_aux$status == "ACTIVE_TARGET" & h_aux$period %in% c("2021-2025", "2011-2025"), , drop = FALSE]
+span <- h_aux[h_aux$period %in% c("2021-2025", "2011-2025"), , drop = FALSE]
+leak_rows <- span[span$status != "FULL_SAMPLE_ONLY_SPANS_CV_FOLDS" |
+                  span$cv_fold_scope != "diagnostic_only_no_likelihood", , drop = FALSE]
 
 t21_ok <- nrow(st_map) >= 40L && nrow(tp_mo) > 1000L && bemp_months_n == 169L &&
   epa_years[1L] == 1993L && epa_years[2L] == 2026L && aug_sep_recov &&
@@ -1201,11 +1216,14 @@ t21_ok <- nrow(st_map) >= 40L && nrow(tp_mo) > 1000L && bemp_months_n == 169L &&
   identical(as.integer(h_obs$spatial_catch_total), c(163L, 45L, 25L, 57L, 102L, 105L)) &&
   identical(as.integer(h_obs$length_sample_n), c(161L, 44L, 24L, 50L, 99L, 104L)) &&
   identical(as.integer(h_obs$juveniles_lt600mm_n), c(30L, 1L, 6L, 10L, 11L, 8L)) &&
-  max(abs(h_obs$wha_raw_catch_share - c(0.09, 0.18, 0.52, 0.39, 0.45, 0.44))) < 1e-9 &&
-  nrow(leak_rows) == 0L && nrow(sv_eff) == 6L &&
+  max(abs(h_obs$wha_raw_catch_share - c(0.09, 0.18, 0.52, 0.39, 0.46, 0.44))) < 1e-9 &&
+  nrow(span) == 2L && nrow(leak_rows) == 0L && nrow(sv_eff) == 6L &&
   abs(h_aux$observed_value[h_aux$target_id == "telemetry_2019_km_surv_348d"] - 0.434) < 0.002 &&
   all(h_aux$status[grep("^mh_2014_share_", h_aux$target_id)] == "PROVISIONAL_POP_ALLOCATION_NOT_TARGET") &&
-  all(h_aux$status[grep("^mh_2014_raw_catch_share_", h_aux$target_id)] == "INCLUDED_IN_SPATIAL_LIKELIHOOD_DO_NOT_DOUBLE_COUNT")
+  identical(h_obs$wha_n_fig8, c(14L,8L,13L,22L,47L,46L)) &&
+  identical(h_obs$th_n_fig8, c(111L,32L,6L,30L,52L,47L)) &&
+  all(h_aux$status[grep("^mh_2014_raw_catch_share_(tablehead|wha)$", h_aux$target_id)] == "SITE_DIAGNOSTIC_AND_SENSITIVITY_ONLY") &&
+  identical(h_aux$status[h_aux$target_id == "mh_2014_raw_catch_share_other"], "RESIDUAL_NOT_SCORED")
 
 add_res(assert_check(
   "T21", "Empirical EPA/BEMP/sonde data, Fig. 8 denominators & V1 fold guard", t21_ok,
@@ -1215,7 +1233,7 @@ add_res(assert_check(
           h_frc$mhop_injected_tpd[h_frc$year == 2025 & h_frc$season == "cool"],
           emp_24_deep - emp_22_deep, nrow(leak_rows)),
   "169 BEMP mo, Aug-Sep21 recovered, >=40/42 emp forcing, Fig8 totals=(163..105), 0 leaks", "exact",
-  "Aug 2024 direct sonde, Ross 2026 MHOP timeline, Fig. 8 totals (2024 WHA=45%), and deduplicated CV locks verified"
+  "Aug 2024 direct sonde, Ross 2026 MHOP timeline, Fig. 8 totals (2024 WHA=47 of 102), and deduplicated CV locks verified"
 ))
 
 # ---------------------------------------------------------------------------
@@ -1264,19 +1282,25 @@ ld_v1 <- utils::read.csv("data/logger-vs-profile-diagnostics.csv", stringsAsFact
 sonde_cells <- sum(mf_v1$zone != "Harbour_All" & mf_v1$primary_sat_source == "direct_sonde_odosat_aug2024")
 sonde_mo <- nrow(unique(mf_v1[mf_v1$zone != "Harbour_All" & mf_v1$primary_sat_source == "direct_sonde_odosat_aug2024", c("year", "month")]))
 wha_apr19_log <- ld_v1[ld_v1$zone == "MH_WHA" & ld_v1$year == 2019L & ld_v1$month == 4L & ld_v1$depth_label == "10m", , drop = FALSE]
+day_log <- subset(wha_apr19_log, comparison_type == "same_day_9_11m_cast" & date == "2019-04-27")
+month_log <- subset(wha_apr19_log, comparison_type == "zone_month_median")
 km_res <- kaplan_meier_telemetry()
 
 t23_ok <- sonde_mo == 154L && sonde_cells == 1386L && nrow(mf_v1) == 2052L &&
-  nrow(lm_v1) >= 350L && nrow(ld_v1) >= 400L && nrow(wha_apr19_log) >= 1L &&
-  abs(wha_apr19_log$diff_logger_minus_profile_mgl[1L]) > 3.0 &&
+  nrow(lm_v1) == 378L && nrow(ld_v1) == 438L &&
+  !anyDuplicated(lm_v1[c("site","depth_label","year","month")]) &&
+  sum(lm_v1$site == "NearFarm" & lm_v1$depth_label == "10m") == 7L &&
+  nrow(day_log) == 1L && nrow(month_log) == 1L &&
+  abs(day_log$diff_logger_minus_profile_mgl + 4.675) < 1e-6 &&
+  abs(month_log$diff_logger_minus_profile_mgl + 4.775) < 1e-6 &&
   abs(km_res$km_surv - 0.4338843) < 1e-4 && abs(km_res$km_se - 0.1162383) < 1e-4 &&
   abs(km_res$all_exits_survive - 0.56) < 1e-4 && abs(km_res$grant_imputation_surv - 0.44) < 1e-4 &&
   abs(km_res$in_array_surv - 0.3888889) < 1e-4 && abs(km_res$implied_excess_mort_km - 0.3861963) < 1e-3
 
 add_res(assert_check(
   "T23", "Aug 2024 sonde 154/154, logger diagnostics & Moreno Table 2 KM", t23_ok,
-  sprintf("sonde=%d/154 (%d cells), log_apr19_diff=%.2f mg/L, KM=%.4f +/- %.4f (exc=%.4f)",
-          sonde_mo, sonde_cells, wha_apr19_log$diff_logger_minus_profile_mgl[1L],
+  sprintf("sonde=%d/154 (%d cells), day=%.3f, month=%.3f mg/L, KM=%.4f +/- %.4f (exc=%.4f)",
+          sonde_mo, sonde_cells, day_log$diff_logger_minus_profile_mgl, month_log$diff_logger_minus_profile_mgl,
           km_res$km_surv, km_res$km_se, km_res$implied_excess_mort_km),
   "154 mo / 1386 cells, logger diff >3 mg/L, KM=0.4339 +/- 0.1162", "exact / 1e-3",
   "Direct sonde %sat, 2019 WHA logger vs cast divergence, and individual KM survival reproduced cleanly"
@@ -1349,35 +1373,19 @@ add_res(assert_check(
 ))
 
 # ---------------------------------------------------------------------------
-# T26: Synthetic hypothesis-recovery pipeline outputs & CKMR blindness audit
-# ---------------------------------------------------------------------------
-syn_files <- file.path("outputs/v1_synthetic", c(
-  "confusion-matrix.csv", "survival-set-matrix.csv", "parameter-recovery.csv",
-  "predictive-calibration.csv", "false-rejection-rates.csv", "telemetry-censoring-sensitivity.csv"
-))
-syn_exists <- all(file.exists(syn_files))
-t26_ok <- FALSE
-t26_obs <- "missing outputs/v1_synthetic CSVs"
-if (syn_exists) {
-  cf_df <- utils::read.csv(syn_files[1L], stringsAsFactors = FALSE)
-  pr_df <- utils::read.csv(syn_files[3L], stringsAsFactors = FALSE)
-  pc_df <- utils::read.csv(syn_files[4L], stringsAsFactors = FALSE)
-  fr_df <- utils::read.csv(syn_files[5L], stringsAsFactors = FALSE)
-  diag_acc <- mean(diag(as.matrix(cf_df[, -1L])))
-  conv_all <- all(pr_df$conv_rate == 1.0)
-  emp_rej_ok <- all(abs(fr_df$rej_rate_emp_null95[fr_df$is_matched_truth] - 0.05) <= 0.01)
-  cov_ok <- mean(c(pc_df$true_cpue_cov95, pc_df$true_juv_cov95, pc_df$true_wha_cov95)) > 0.85
-  t26_ok <- nrow(cf_df) == 7L && conv_all && emp_rej_ok && cov_ok && all(is.na(ckmr_rows$observed_value))
-  t26_obs <- sprintf("6 CSVs ok; mean_diag=%.3f, HM_win=%.2f, HQ_win=%.2f, mean_cov95=%.3f, conv=100%%, CKMR_NA=TRUE",
-                     diag_acc, cf_df$win_HM[cf_df$true_hyp == "HM"], cf_df$win_HQ[cf_df$true_hyp == "HQ"],
-                     mean(c(pc_df$true_cpue_cov95, pc_df$true_juv_cov95, pc_df$true_wha_cov95)))
+# T26-T28 run from the tracked inputs. These tests need no saved synthetic
+# results. Failed invariants stop the process before a pass can be recorded.
+ctx_v1 <- .build_v1_static_context(bundle, v1_frc)
+for (check in list(
+  list("T26", "Likelihood, forecast isolation and refit bootstrap", v1_check_inference),
+  list("T27", "Length, site, calendar, telemetry and CKMR inputs", v1_check_sources),
+  list("T28", "Forced capsule and marked adult accounting", v1_check_projection)
+)) {
+  detail <- check[[3L]](ctx_v1)
+  add_res(assert_check(check[[1L]], check[[2L]], is.character(detail) && nzchar(detail),
+                       detail, "All executable assertions hold", "see scripts/check_v1.R",
+                       "Clean-checkout check. Scientific calibration is reported separately."))
 }
-add_res(assert_check(
-  "T26", "Synthetic hypothesis-recovery pipeline & CKMR lock completeness", t26_ok,
-  t26_obs,
-  "All 6 CSVs present, 100% convergence, calibrated empirical null alpha=0.05, mean coverage >0.85, CKMR NA", "exact",
-  "980-fit synthetic recovery experiment complete and audited strictly ahead of real-data H0-HX fitting"
-))
 
 # Write artifacts for reporting
 summary_df <- do.call(rbind, results)

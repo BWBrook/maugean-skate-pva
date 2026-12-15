@@ -1,137 +1,74 @@
-# `V1` Pre-Fit Synthetic Hypothesis-Recovery, Identifiability & Predictive Calibration Report
+# Can six surveys distinguish the proposed mechanisms?
 
-*Generated: 15 December 2026 (Phase 3C.1) | Executed via [`scripts/run_v1_synthetic_recovery.R`](../../scripts/run_v1_synthetic_recovery.R) (`980` full-period fits + `280` holdout fits; `100.00%` convergence in `838.3 s` across 4 CPU cores).*
+*Phase 3C.1b · 15 December 2026 · synthetic histories using the historical survey designs*
 
-> **Phase 3C.1 Blindness Audit:** No real `2014–2025` monitoring catches, length compositions, or zone shares were fitted in this experiment. All `140` synthetic datasets (`20` replicates × `7` competing hypotheses `H0–HX`) were simulated strictly from fixed mechanistic parameterisations driven by public monthly empirical EPA/BEMP/sonde forcing (`load_v1_monthly_forcing()`), the predictor-only survey calendar ([`data/historical-survey-effort.csv`](../../data/historical-survey-effort.csv)), exact Woolley et al. (2026) sampling denominators (`length_sample_n`, `spatial_catch_total`), and the CSIRO NESP 4.25 CKMR lock (`LOCKED_OUT_OF_SAMPLE`, all values `NA`) preserved untouched.
+**The survey design has little power to distinguish early survival from selectivity and background productivity.** Tagged-animal histories can separate a strong adult event, provided the excess hazard transfers to the population of interest. Under equal site effort the two aggregate survey responses cannot distinguish movement from neutral demography. These results justify a conditional prediction exercise. They do not justify choosing a cause from the largest model weight.
 
----
+![False attribution to early survival and cross-model rejection under synthetic histories](../figures/v1-audit.png)
 
-## 1. Non-Empirical True Mechanistic Parameterisations Tested
+[Reproduce the studies](v1-reproduction.md) · [Analysis protocol](v1-conditional-protocol.md) · [Independent methods review](phase3c-review.md) · [Previous 140-dataset pilot](https://github.com/BWBrook/maugean-skate-pva/blob/b7c649e/docs/evidence/v1-synthetic-recovery-report.md)
 
-All hypotheses ran on identical vectorized monthly population dynamics (`simulate_v1_monthly_trajectory()`, matching OpenPVA `mlt$life_table$lambda^12 = 1.097646` benign growth to `2.57e-07` in `0.030 s/call`):
+## 1. Development experiments
 
-| Hypothesis | Active Mechanism | True Simulation Parameters (`V1` Synthetic) |
-|---|---|---|
-| **`H0`** | Negative control (gillnet schedule only, benign DO, constant $q_0$) | `log_n2005 = log(1800)`, `log_q0 = log(0.00018)` |
-| **`HE`** | Oxygen-dependent egg capsule survival (`5–15 m` & `>15 m`) | `H0` + `do_egg_half = 38.0% sat` |
-| **`HJ`** | Post-hatch juvenile (`0–3 yr`) oxygen survival bottleneck | `H0` + `do_juv_half = 36.0% sat` |
-| **`HA`** | Episodic Jan–Apr `2019` adult mortality event (`Moreno` window) | `H0` + `logit_cat2019 = qlogis(0.39)` (`p_excess = 0.39`) |
-| **`HM`** | Oxygen-avoidance horizontal dispersal (`Beta` score across zones) | `H0` + `beta_move = 0.12` |
-| **`HQ`** | DO-dependent availability (`beta_q_do`) & Austral spring (`Sep–Nov`) catchability | `H0` + `beta_q_do = 0.70`, `beta_q_spring = 0.45` |
-| **`HX`** | Joint egg DO (`HE`) + `2019` event (`HA`) + spring catchability | `H0` + `do_egg_half = 38.0`, `logit_cat2019 = qlogis(0.39)`, `beta_q_spring = 0.45` |
+Synthetic outcomes use the real effort schedule and oxygen history. No empirical annual catch, size or site count enters a simulation. Each simulated survey has a negative-binomial filtered count, additional catches on the remaining deployments and a shared raw pool. Sample sizes for length and the two focal sites are drawn from that pool. The basic model assumes conditionally independent margins. A stress case samples measured fish within site without replacement. Tag release dates are held fixed and deaths and exits are generated independently of the observed fates.
 
----
+The first study used 20 generating cases × 200 replicates with a free selectivity midpoint. A paired comparison fixed the midpoint at 560 mm for four of those cases. In the [second study](v1-audit/joint-design.csv), 28 × 200 datasets challenged all seven families with 199,530 structural rows, comparing 49 log-rate quadrature nodes per row. The shared cases use matching seeds across studies. They must not be counted as independent replications. Each fit used a three-year training block (2014, 2021, 2022) before evaluation on 2023–25 and a separate six-survey fit. The synthetic studies compute integrated likelihoods directly. There is no optimiser convergence statistic.
 
-## 2. Hypothesis Recovery & Multi-Model Co-Survival (`980` Full-Period Fits)
+These two development studies used a binomial size likelihood, a focal site likelihood, a tagged survival proxy based on a marked mature population cohort, one event window and an HX recruitment pulse. The [revised reference](#3-independent-cross-model-rejection-test) uses a different observation law after independent review. The [integrated forecast](#5-integrated-forecast-check) goes further by averaging over nuisance settings.
 
-### 2.1 Lowest-AICc Confusion Matrix (`outputs/v1_synthetic/confusion-matrix.csv`)
+### Selectivity and productivity
 
-Proportion of replicates ($M = 20$ per true hypothesis) in which candidate $H_j$ achieved the lowest AICc:
+When the true midpoint was 580 mm, holding it at 560 mm assigned the largest weight to HE or HJ in 85.5% of the full datasets. Freeing the midpoint reduced this to 20%. For a steeper true curve, freeing the midpoint alone increased false attribution from 58% to 84%. A flexible midpoint cannot correct every error in the shape of the curve. See the [initial paired test](v1-audit/initial-retention.csv).
 
-| True \ Winner | `H0` | `HE` | `HJ` | `HA` | `HM` | `HQ` | `HX` |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **`H0`** | **`0.850`** | `0.000` | `0.000` | `0.000` | `0.100` | `0.050` | `0.000` |
-| **`HE`** | `0.050` | **`0.850`** | `0.000` | `0.000` | `0.000` | `0.000` | `0.100` |
-| **`HJ`** | `0.100` | `0.000` | **`0.800`** | `0.050` | `0.050` | `0.000` | `0.000` |
-| **`HA`** | `0.000` | `0.000` | `0.000` | **`0.950`** | `0.000` | `0.000` | `0.050` |
-| **`HM`** | `0.000` | `0.000` | `0.000` | `0.000` | **`1.000`** | `0.000` | `0.000` |
-| **`HQ`** | `0.100` | `0.100` | `0.000` | `0.000` | `0.300` | **`0.500`** | `0.000` |
-| **`HX`** | `0.000` | `0.050` | `0.000` | `0.050` | `0.000` | `0.000` | **`0.900`** |
+| True neutral case | Midpoint only | Add slope | Add productivity | Both | Paired change with both ± MCSE |
+|---|---:|---:|---:|---:|---:|
+| Midpoint 600 mm and slope 0.045 | 84.0% | 30.0% | 33.0% | 17.5% | −66.5 ± 3.5 pp |
+| Independent 594 mm and 0.0425 | 78.5% | 31.5% | 35.5% | 20.0% | −58.5 ± 3.6 pp |
+| Replacement productivity, reference curve | 82.0% | 83.0% | 50.0% | 51.5% | −30.5 ± 3.3 pp |
 
-### 2.2 Multi-Model Survival Set ($\Delta\mathrm{AICc} \le 4$) & Mean Akaike Weights (`survival-set-matrix.csv`)
+These are frequencies of HE or HJ receiving the most support, calculated from the [paired factorial experiment](v1-audit/ablation.csv). Under replacement the two families led 103 times in 200 trials, yet their **combined** mass exceeded 0.8 just once. Their average combined mass was 0.416. The [support table](v1-audit/early-attribution.csv) separates these statements.
 
-Proportion of replicates where candidate $H_j$ remains within $\Delta\mathrm{AICc} \le 4$ (with mean Akaike weights in parentheses for diagonal & key rivals):
+### Recovery, intervals and edge mass
 
-| True \ Surviving | `H0` | `HE` | `HJ` | `HA` | `HM` | `HQ` | `HX` | Mean $w_{\text{true}}$ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`H0`** | **`1.00`** | `0.90` | `0.90` | `0.90` | `1.00` | `0.45` | `0.00` | `0.420` |
-| **`HE`** | `0.15` | **`1.00`** | `0.10` | `0.10` | `0.10` | `0.00` | `0.15` | `0.769` |
-| **`HJ`** | `0.45` | `0.30` | **`0.95`** | `0.35` | `0.45` | `0.10` | `0.00` | `0.662` |
-| **`HA`** | `0.10` | `0.00` | `0.00` | **`1.00`** | `0.00` | `0.00` | `0.10` | `0.863` |
-| **`HM`** | `0.00` | `0.00` | `0.05` | `0.00` | **`1.00`** | `0.05` | `0.00` | `0.974` |
-| **`HQ`** | `0.55` | `0.25` | `0.15` | `0.25` | **`0.60`** | **`0.90`** | `0.00` | `0.479` |
-| **`HX`** | `0.00` | `0.10` | `0.00` | `0.20` | `0.00` | `0.00` | **`1.00`** | `0.820` |
+Under the operational reference cases the frequency of recovering the generating family in the full period ranged from 23% for HQ to 89.5% for HA. HE and HJ reached 65% and 69% respectively, declining to 47% and 17.5% for their weaker effects. H0 and HM often exchanged places. These are conditional on the specified generating effect, not tests of which explanation is true in Macquarie Harbour.
 
-### Key Identifiability Findings
-1. **Strong separation among core biological & telemetry mechanisms (`HM`, `HA`, `HX`, `HE`, `HJ`):** Top-AICc recovery is `80%–100%` across `H0, HE, HJ, HA, HM, HX`, with `HE` and `HJ` cleanly separated (`0%` winner confusion, `≤ 10%` `HE` co-survival under `HJ` ignored in opposite juvenile trends). Under null `H0`, nested single-parameter models (`HE, HJ, HA, HM`) appropriately co-survive (`90%–100%` within $\Delta\text{AICc} \le 4$) rather than being falsely eliminated.
-2. **Fundamental identifiability limit on `HQ` (spring catchability):** Under true `HQ`, `HQ` wins only `50%` of replicates (`w = 0.479`) and frequently co-survives with or loses to `HM` (`60%` survival, `30%` wins) and `H0` (`55%` survival). **Reason:** In the annual-total Woolley summary (`2022/2023/2025` all share fixed `{Apr, Jul, Oct}` = `1/3` spring; only `2024` has `{Aug, Sep, Oct}` = `2/3` spring), `beta_q_spring` has weak contrast against year-level DO and spatial variation, hitting its estimation bounds (`[-1.50, +2.00]`, `RMSE = 1.04` in `HQ` and `1.35` in `HX`). Evaluating seasonal catchability credibly requires within-year season-disaggregated CPUE rather than annual totals alone, and co-surviving `H0/HM/HQ` explanations must remain together in management comparisons if empirical data resemble this manifold.
+- [Full and training confusion](v1-audit/joint-confusion.csv) include exact binomial 95% intervals over 200 datasets per row. Monte Carlo SE is at most 3.54 percentage points.
+- [Parameter recovery](v1-audit/joint-parameter-recovery.csv) conditions on being given the true family. In HQ the spring coefficient's mean 95% interval width was 3.23 over a 3.5-wide range. Mean mass on the two endpoints was 37.5%, close to the prior 40%. The HM movement interval averaged 0.299 over a width of 0.30. In HA the cumulative excess parameter had RMSE 0.102 with 94.5% interval coverage. Broad coverage alone says little about learning.
+- [Held-out scores and coverage](v1-audit/joint-predictive.csv) use 4,096 draws and average over the three survey years within each replicate before calculating MCSE. Across the seven operational cases, mixture 95% coverage was 93.8–97.5% for counts, 89.8–97.5% for small fish and 95.2–97.2% for WHA. When true dispersion exceeded the fitted value, count coverage fell to 76.5% or site coverage to 72.2% in the respective stress cases.
+- [Grid sensitivity](v1-audit/resolution.csv) used twelve independent synthetic series in two folds. Increasing the log-rate quadrature from 49 to 97 nodes changed model probabilities by at most $5.1\times10^{-9}$. Adding selectivity midpoints or slopes changed them by at most 0.009. Shifting mechanism levels moved probabilities by as much as 0.164 and changed the leading family in two comparisons. The latter is substantive prior sensitivity.
 
----
+The [initial bootstrap](v1-audit/initial-calibration.csv) used 2,600 independent outer datasets and the [joint bootstrap](v1-audit/joint-calibration.csv) 3,000, each with 249 refits of the stipulated family. Across the seven on-grid joint cases, rejection at 0.05 ranged from 2.5% to 7.5%. The July event case gave 25.5%, excess count dispersion 41.0% and excess site dispersion 37.5%. These checks motivated the revised windows and the dispersion comparisons.
 
-## 3. Parameter Recovery & Empirical Uncertainty (`parameter-recovery.csv`)
+## 2. What the tag records contribute
 
-| Hypothesis | Parameter | True Value | Mean Estimate | Median | Bias | RMSE | `90%` Empirical (`q05–q95`) | Conv. |
-|---|---|---:|---:|---:|---:|---:|---|---:|
-| **`H0`** | `log_n2005` | `7.49554` | `7.49945` | `7.48302` | `+0.00391` | `0.31136` | `[7.18265, 8.05912]` | `1.00` |
-| **`H0`** | `log_q0` | `-8.62255` | `-8.64579` | `-8.56646` | `-0.02324` | `0.38445` | `[-9.34892, -8.11805]` | `1.00` |
-| **`HE`** | `log_n2005` | `7.49554` | `7.56305` | `7.53102` | `+0.06751` | `0.24655` | `[7.25333, 7.97429]` | `1.00` |
-| **`HE`** | `log_q0` | `-8.62255` | `-8.65112` | `-8.64881` | `-0.02857` | `0.27659` | `[-9.06958, -8.28690]` | `1.00` |
-| **`HE`** | `do_egg_half` | `38.00000` | `39.07161` | `38.85813` | `+1.07161` | `6.47322` | `[29.53016, 50.36317]` | `1.00` |
-| **`HJ`** | `log_n2005` | `7.49554` | `7.56722` | `7.55770` | `+0.07168` | `0.32423` | `[7.10752, 8.01367]` | `1.00` |
-| **`HJ`** | `log_q0` | `-8.62255` | `-8.64563` | `-8.61653` | `-0.02307` | `0.41721` | `[-9.29292, -7.97015]` | `1.00` |
-| **`HJ`** | `do_juv_half` | `36.00000` | `36.48119` | `37.24864` | `+0.48119` | `3.96836` | `[29.91926, 42.00261]` | `1.00` |
-| **`HA`** | `log_n2005` | `7.49554` | `7.48287` | `7.54290` | `-0.01267` | `0.29857` | `[6.93075, 7.85438]` | `1.00` |
-| **`HA`** | `log_q0` | `-8.62255` | `-8.66052` | `-8.73669` | `-0.03796` | `0.38189` | `[-9.12524, -7.94243]` | `1.00` |
-| **`HA`** | `logit_cat2019` | `-0.44731` | `-0.57786` | `-0.67077` | `-0.13055` | `0.47033` | `[-1.20113, 0.19910]` | `1.00` |
-| **`HM`** | `log_n2005` | `7.49554` | `7.31819` | `7.35682` | `-0.17736` | `0.30783` | `[6.86002, 7.62824]` | `1.00` |
-| **`HM`** | `log_q0` | `-8.62255` | `-8.54112` | `-8.52144` | `+0.08144` | `0.29343` | `[-8.93439, -8.11828]` | `1.00` |
-| **`HM`** | `beta_move` | `0.12000` | `0.11977` | `0.11652` | `-0.00023` | `0.02595` | `[0.08617, 0.16781]` | `1.00` |
-| **`HQ`** | `log_n2005` | `7.49554` | `7.54901` | `7.58609` | `+0.05347` | `0.34713` | `[6.94808, 8.09648]` | `1.00` |
-| **`HQ`** | `log_q0` | `-8.62255` | `-8.66910` | `-8.58897` | `-0.04654` | `0.60606` | `[-9.89921, -8.01396]` | `1.00` |
-| **`HQ`** | `beta_q_do` | `0.70000` | `0.60494` | `0.55758` | `-0.09506` | `0.24529` | `[0.34458, 1.05400]` | `1.00` |
-| **`HQ`** | `beta_q_spring` | `0.45000` | `0.23011` | `0.25198` | `-0.21989` | `1.04205` | `[-1.50000, 1.63100]` | `1.00` |
-| **`HX`** | `log_n2005` | `7.49554` | `7.54349` | `7.57928` | `+0.04794` | `0.31538` | `[7.10660, 8.03227]` | `1.00` |
-| **`HX`** | `log_q0` | `-8.62255` | `-8.65935` | `-8.53028` | `-0.03680` | `0.67168` | `[-9.71017, -7.83049]` | `1.00` |
-| **`HX`** | `do_egg_half` | `38.00000` | `39.63477` | `39.71307` | `+1.63477` | `5.98911` | `[30.71051, 48.12455]` | `1.00` |
-| **`HX`** | `logit_cat2019` | `-0.44731` | `-0.54308` | `-0.48680` | `-0.09577` | `0.40851` | `[-1.24420, 0.10574]` | `1.00` |
-| **`HX`** | `beta_q_spring` | `0.45000` | `0.15731` | `-0.20154` | `-0.29269` | `1.35137` | `[-1.50000, 2.00000]` | `1.00` |
+The [paired tag experiment](v1-audit/tag-confusion.csv) drew 200 histories under each of nine cases, changing only the availability of the tag likelihood for each pair. The six distinct response families use the revised fixed reference law, with no site score. Without tags, H0 and HM remain observationally identical. With tags they still coincide.
 
----
-
-## 4. Temporal Holdout Predictive Coverage (`2014–2022 → 2023–2025`, `predictive-calibration.csv`)
-
-Models were fitted strictly to `2014–2022` (`eval_years_idx = 1:3`, `include_telemetry = TRUE`, `include_full_sample_aux = FALSE` — zero temporal leakage) and evaluated against `2023–2025` observations via 95% Negative Binomial (`CPUE`), Binomial (`<600 mm`), and rounded Multinomial (`WHA`) intervals:
-
-| True Hypothesis | `true_cpue_cov95` | `true_juv_cov95` | `true_wha_cov95` | `best_cpue_cov95` | `best_juv_cov95` | `best_wha_cov95` |
-|---|---:|---:|---:|---:|---:|---:|
-| **`H0`** | `0.867` | `0.967` | `0.967` | `0.867` | `0.967` | `0.983` |
-| **`HE`** | `0.867` | `0.950` | `0.967` | `0.850` | `0.967` | `0.967` |
-| **`HJ`** | `0.950` | `0.933` | `0.983` | `0.983` | `0.933` | `0.967` |
-| **`HA`** | `0.933` | `0.950` | `0.967` | `0.917` | `0.950` | `0.967` |
-| **`HM`** | `0.833` | `0.900` | `0.933` | `0.833` | `0.900` | `0.933` |
-| **`HQ`** | `0.817` | `0.933` | `0.917` | `0.883` | `0.933` | `0.883` |
-| **`HX`** | `0.917` | `0.917` | `1.000` | `0.917` | `0.917` | `1.000` |
-
-*Audit transparency note:* `true_*` metrics are strictly out-of-sample `2014–2022 → 2023–2025` predictive coverages (`81.7%–95.0%` CPUE with plug-in MLE neglecting parameter variance, `90.0%–100%` composition); `best_*` refits the full-period AICc winner strictly on `2014–2022` catches/telemetry to isolate plug-in model-selection sensitivity. Posterior predictive intervals integrating parameter uncertainty will replace plug-in MLE intervals when scoring real `2023–2025` holdouts in Phase 3C.2.
-
----
-
-## 5. Non-Circular GOF False-Rejection Rates & Telemetry Censoring Sensitivity
-
-### 5.1 Calibration of Type I Error & Misspecification Power (`false-rejection-rates.csv`)
-
-Comparing matched-truth (`ti == cj`) Type I error and selected cross-hypothesis rejection power under (a) independent plug-in bootstrap (`raw`), (b) finite-df-adjusted plug-in bootstrap (`df_adj`, $df_{\mathrm{eff}} = 25$), and (c) empirical refitted-null 95th percentile (`emp_refit_q95`):
-
-| True \ Fitted | Matched Mean Dev. | `boot_raw` Type I | `boot_df_adj` Type I | `emp_null95` Type I | Power vs `H0` (`emp_null95` / `df_adj`) | Power vs `HA` (`emp_null95` / `df_adj`) |
-|---|---:|---:|---:|---:|---:|---:|
-| **`H0`** | `28.86` | `0.10` | `0.15` | `0.05` | — | `0.15` / `0.10` |
-| **`HE`** | `23.70` | `0.00` | `0.05` | `0.05` | `0.35` / `0.70` | `0.75` / `0.60` |
-| **`HJ`** | `22.56` | `0.10` | `0.10` | `0.05` | `0.15` / `0.30` | `0.35` / `0.30` |
-| **`HA`** | `20.63` | `0.05` | `0.05` | `0.05` | `0.10` / `0.35` | — |
-| **`HM`** | `25.42` | `0.10` | `0.15` | `0.05` | `0.85` / `1.00` | `1.00` / `1.00` |
-| **`HQ`** | `22.72` | `0.10` | `0.15` | `0.05` | `0.20` / `0.30` | `0.40` / `0.35` |
-| **`HX`** | `17.72` | `0.00` | `0.00` | `0.05` | `0.60` / `0.75` | `0.65` / `0.60` |
-
-*Methodological implication:* Plug-in heuristic `boot_raw` (`0.00–0.10`) and `boot_df_adj` (`0.00–0.15`) vary modestly around nominal `0.05` across models with different effective dimensionality, whereas `emp_refit_q95` (illustrated here across the `M = 20` matched replicates) demonstrates that **true refitted parametric bootstrap ($B \ge 200$ refits per surviving candidate hypothesis)** is required in Phase 3C.2 to maintain exact non-circular $\alpha = 0.05$ GOF rejection on real observations.
-
-### 5.2 Moreno et al. (2020) Table 2 Telemetry Censoring & Mortality-Window Audit (`telemetry-censoring-sensitivity.csv`)
-
-Evaluating `data/telemetry-2019-individuals.csv` alone across the three censoring assumptions (Kaplan–Meier benchmark `0.4339 ± 0.1162 SE`, implied 348-day excess `0.3862`):
-
-| Censoring Assumption | Jan–Apr MLE Excess `cat2019` | Implied `348-d` Survival | Event-Time Log-Lik |
+| Generator | Correct full fit, surveys alone | With tags | Mean gain in held-out joint log score ± paired MCSE |
 |---|---:|---:|---:|
-| **`right_censored_km`** *(primary)* | **`0.2255`** | `0.4923` | `-39.354` |
-| **`exits_survive`** *(lower mort. bound)* | `0.1588` | `0.5326` | `-42.771` |
-| **`exits_die`** *(upper mort. bound)* | `0.3103` | `0.4407` | `-59.752` |
+| H0 | 55.5% | 66.0% | +0.030 ± 0.023 |
+| HA | 41.5% | 86.0% | +0.239 ± 0.039 |
+| HE | 53.0% | 56.5% | +0.097 ± 0.014 |
+| HJ | 40.5% | 53.5% | −0.170 ± 0.024 |
+| HX | 29.0% | 53.5% | +0.111 ± 0.030 |
 
-*Diagnostic window note:* Table 2 records **8 mortality events during `Jan–Apr 2019` and 3 mortality events during `May–Jul 2019`**. Restricting `HA`/`HX` excess hazard strictly to `Jan–Apr` yields MLE `cat2019 = 0.2255` (`348-d` survival `0.4923`), leaving the 3 `May–Jul` deaths on baseline survival alone. Extending a `Jan–Jul` warm-plus-autumn stress window sensitivity alongside `Jan–Apr` is therefore flagged for Phase 3C.2 before fitting real monitoring data.
+Under HJ, better recovery of the generating label coexisted with poorer prediction. The [paired scores](v1-audit/tag-scores.csv) evaluate future survey outcomes only. When the tag event extended to July but the fitted window ended in April, HA recovery with tags fell to 74%.
+
+## 3. Independent cross-model rejection test
+
+The [power matrix](v1-audit/power.csv) uses 12 generators × 100 fresh datasets × six distinct fits × 249 bootstrap refits. H0/HM reuse one verified test. The reference has a central visit schedule, linear soak, count size 6, beta-binomial length concentration 80, independent tagged-size baseline 0.695 and a January–April excess event. It excludes the site block and the HX hatch pulse. Every bootstrap sample refits the complete candidate grid and rate. The 84 exhaustive comparisons in the [protocol checks](../../scripts/check_v1_protocol.R) cover all 102,330 structural rows of the seven families for each generated design.
+
+For the seven corresponding hypotheses, rejection of the generating family varied from 1 to 5 per 100 datasets. H0 was rejected in 5% under HE, 9% under HJ, 93% under HA and 68% under the specified strong HQ generator. In 100 trials, an estimate of 5% has an exact 95% interval of roughly 1.6–11.3%. A failure to reject H0 gives little evidence against an egg or juvenile mechanism.
+
+All families failed together in 1–5% of cases for the seven generators and in 52% under increased count and size dispersion. All failed in 100 of 100 positive controls with intentionally alternating extreme size compositions. The reference test is sensitive to its noise assumptions. It can reject the whole set.
+
+## 4. Checks on the range of expectations
+
+These checks use known descriptive summaries of the survey record without fitting them. Under linear soak the 2024 to 2022 ratio of filtered catches per nominal net-hour is 5.99. With central timing the largest expected ratios were 1.19 in H0, 1.17 in HE, 1.18 in HJ and 1.95 in HX. HQ permits much wider variation. The WHA to Table Head catch odds increased 7.76-fold between 2014 and 2025. The maximum expected ratio under HM and equal site effort is 1.00. The ratio of spring to winter mean CPUE was about 18.49 times higher in 2025 than in 2022. HQ permits a change of at most 8.12 with central timing, 13.09 with early and 5.14 with late timing.
+
+These [expectation ranges](v1-audit/diagnostic-ranges.csv) contain no sampling variation and are **not predictive intervals**. The seasonal ratios are particularly sensitive to a small denominator. Survey effort, seasonal concentration and site use deserve separate checks when interpreting any fit.
+
+## 5. Integrated forecast check
+
+The [final calibration script](../../scripts/run_v1_calibration.R) uses a separate seed range. It draws 200 histories from the full protocol's design prior, plus 100 each under replacement, an off-grid steep retention curve, a step in site effort and within-age length scatter. Each training fit integrates the common calendar, event timing, rate, soak and dispersion grids. Its predictive intervals use 4,096 trajectories across the later three surveys. Randomised ranks allow ties on discrete trend and survival support. The forecast design and diagnostics are fixed while this independently seeded check runs.
+
+After examining the first three batches, we added two separately seeded controls of 100 fixed H0 and 100 fixed HA histories. The purpose is to distinguish concentration of randomised ranks at a fixed truth near a boundary from a failure of calibration averaged over the prior. Uniform ranks are expected under the generating prior, not for each fixed parameter value. The original 600 cases and primary protocol are unchanged.

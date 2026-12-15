@@ -1,60 +1,76 @@
-# `V1` Public Historical Forcing, Empirical EPA/BEMP/Sonde Hydrography & Observation Protocol (`2005–2025`)
+# What the historical observations measure
 
-*Updated 15 December 2026 (Phase 3C.1) — all historical environmental, logger, telemetry, and catch tables derived strictly from verified public EPA Tasmania REMI workbooks, FRDC reports, and peer-reviewed publications.*
+*Phase 3C.1b · 15 December 2026*
 
----
+The hindcast links monthly exposure to six survey years. It uses filtered catches, the size composition of measured fish and a separate record of tagged skates. Several other summaries describe these same animals. Treating them as independent samples would exaggerate the information in the record. The [analysis protocol](v1-conditional-protocol.md) sets out the likelihood and forecast checks. The [data dictionary](../../data/README.md) and [source manifest](../../data/source-manifest.csv) give the files, retrieval instructions and checksums.
 
-## 1. Public EPA Tasmania & BEMP Dissolved Oxygen, Sonde & Logger Ingestion
+## Exposure from November 2004 to December 2025
 
-Phase 3C.1 upgraded [`scripts/ingest_epa_bemp_data.py`](../../scripts/ingest_epa_bemp_data.py) to strict idempotency (**byte-for-byte identical SHA-256 checksums** across consecutive runs) and integrated four public EPA Tasmania REMI datasets plus high-frequency logger strings (`data-raw/epa/`, gitignored):
+[Public EPA Tasmania monitoring releases](https://epa.tas.gov.au/about-the-epa/release-of-environmental-monitoring-information) supply the water profiles and logger records. The [ingestion script](../../scripts/ingest_epa_bemp_data.py) standardises station names, screens readings, removes duplicate measurements and reduces depth profiles before aggregating stations. Concentration is in mg/L. Saturation is expressed as a percentage, with differences given in percentage points (pp).
 
-| Public Workbook / Archive | QC Retained Coverage | Span | Primary Quantities & Role |
-|---|---|---|---|
-| **Aug 2024 BEMP `sonde data` workbook** | `145,349` obs (`14` sites) | Oct 2011 – Jul 2024 (**`154/154` months**, **`1,386/1,386`** zone × mo × depth cells) | **Primary direct `ODOsat (%)` source**; completely recovers `Aug–Sep 2021` & `May 2023` gaps |
-| **Dec 2025 BEMP Dissolved Oxygen (`12/2025`)** | `151,057` obs (`14` sites) | Oct 2011 – Dec 2025 (`169/171` months) | Depth-resolved `mg/L` (`Aug 2024–Dec 2025` post-sonde extension converted via calibrated salinity) |
-| **EPA Dissolved Oxygen (`15/04/2026`)** | `54,581` obs (`19` sites) | May 1993 – Mar 2026 | Depth-resolved `% sat` & `mg/L` |
-| **BEMP + EPA Water Temperature** | `199,058` obs | May 1993 – Oct 2025 | Paired depth-resolved temperature (`°C`) |
-| **High-frequency logger archive (`ZIP`)** | `395` site-months; `464` cast comparisons | `2014–2025` (`6` strings: WHA, Near-Farm, Kelly Channel, King R., Gordon R.) | Continuous `10m/20m/25m/35m` benthic/mid-water exposure & profile discrepancy audit |
+| Source | Retained records | Use |
+|---|---:|---|
+| August 2024 BEMP sonde worksheet | 145,349 | Direct saturation at 14 stations from October 2011 to July 2024 |
+| December 2025 BEMP oxygen workbook | 151,057 | Concentration profiles for 169 of 171 months. August and September 2021 are absent from this workbook |
+| April 2026 EPA oxygen workbook | 54,581 | Direct saturation and concentration, including sparse earlier profiles |
+| Combined temperature workbook | 199,058 | Temperature profiles for matching and conversion |
+| Logger archive | 378 site-depth-months | Independent exposure diagnostics from six instrument workbooks. The locations workbook is metadata |
 
-### Salinity Calibration Fix & Monthly Empirical Series ([`data/historical-forcing-monthly-2011-2025.csv`](../../data/historical-forcing-monthly-2011-2025.csv))
-- **Resolution of the `-3.78 pp` mid-depth conversion bias:** Earlier BEMP conversion applied a harbour-wide `16.25 PSU` salinity at `5–15 m` (skewed downward by freshwater river-plume WHA stations), understating Table Head & Swan Basin `5–15 m` saturation by **`-3.73 pp mean / -3.85 pp median`** across `303` zone-months against direct sonde readings. Zone × stratum effective salinities calibrated directly against paired `sonde data` eliminated that bias (`MH_TableHead`: `11.31 / 26.16 / 30.55 PSU`, RMSE `3.60 / 3.13 / 0.70%`; `MH_SwanBasin`: `14.45 / 26.52 / 30.83 PSU`, RMSE `4.92 / 3.01 / 0.59%`; `MH_WHA`: `7.94 / 23.62 / 30.30 PSU`, RMSE `3.54 / 5.68 / 0.63%`).
-- **Monthly forcing output (`2,052` rows):** `historical-forcing-monthly-2011-2025.csv` fuses direct Aug 2024 sonde `% sat` (`Oct 2011–Jul 2024`), EPA direct `% sat`, and zone-calibrated Benson–Krause BEMP conversions (`Aug 2024–Dec 2025`), paired with monthly MHOP inputs and gillnet closures.
+The 154 months of direct sonde readings cover all 1,386 zone × month × stratum combinations, including the two missing months and previously incomplete cells in May 2023. From August 2024 to December 2025, the WHA has 51 direct EPA readings at this resolution. The 102 Table Head and Swan Basin cells use Benson–Krause conversion. The model only uses the three zone series. The [monthly table](../../data/historical-forcing-monthly-2011-2025.csv) also contains a harbour aggregate.
 
-### High-Frequency Logger vs. Cast Profile Discrepancy ([`data/logger-vs-profile-diagnostics.csv`](../../data/logger-vs-profile-diagnostics.csv))
-Simultaneous cast and logger records reveal stark vertical/instrument divergence in mid-depth strata that must be audited prior to acute exposure attribution:
+The conversion uses median salinity in overlapping profiles, by zone and depth. In the order 0–5 m, 5–15 m, >15 m, the results are as follows.
 
-| Logger Series / Comparison | Observed Logger Value | Paired Zone / Same-Day BEMP Cast | Diff (`Logger − Cast`) |
-|---|---|---|---|
-| **WHA `10 m` (`Apr 2019`, monthly)** | `2.18 mg/L` median | `MH_WHA 5–15 m` `~6.74 mg/L` | `-4.56 mg/L` |
-| **WHA `10 m` (`2019-04-27` same-day cast)** | `2.06 mg/L` (`q10–q90: 1.80–2.62, n=72`) | `WH2` & `WHN @ 9–11 m`: `6.74` & `6.73 mg/L` | **`-4.68 mg/L`** |
-| **WHA `10 m` (`May 2019`, monthly)** | `1.87 mg/L` median | `MH_WHA 5–15 m` `~5.0–6.7 mg/L` | Sharp local divergence |
+| Zone | Effective salinity (PSU) | In-sample saturation RMSE (pp) |
+|---|---|---|
+| Table Head | 11.31 / 26.16 / 30.55 | 3.60 / 3.13 / 0.70 |
+| Swan Basin | 14.45 / 26.52 / 30.83 | 4.92 / 3.01 / 0.59 |
+| WHA | 7.94 / 23.62 / 30.30 | 3.54 / 5.68 / 0.63 |
 
----
+A common 16.25 PSU previously underestimated mid-depth saturation in Table Head and Swan Basin by about 3.7 pp. The field `do_pct_conversion_se` stores the conversion RMSE in converted cells. Its name is historical. This is a residual scale, with zero assigned to direct measurements for the conversion error alone. The sensitivity analysis shifts all converted cells in the same direction by one such unit. Temporal correlation, station placement and unsampled extremes remain uncertain. Temperature has some climatological fills and serves as metadata after conversion. There is no separate fitted temperature hazard.
 
-## 2. Corrected MHOP Timeline, Woolley Fig. 8 Denominators & Moreno Telemetry
+Before October 2011 the [seasonal series](../../data/historical-forcing-2005-2025.csv) supplies the same oxygen profile to all three zones. In the full 42-season table, 29 seasons combine sonde and BEMP data, 11 have sparse EPA data and two are proxies (cool 2005, warm 2010). The warm season starts the previous November. An alternative spin-up uses calendar-month means by zone and depth over October 2011–December 2013. This tests sensitivity to the sudden introduction of spatial contrasts.
 
-1. **MHOP Oxygenation Timeline ([Ross et al., 2026](https://www.frdc.com.au/sites/default/files/products/2023-087-DLD.pdf), pp. 21 & 49):** Stage 1–3 trials in `2024` (`0.14` warm / `0.92 t/d` cool seasonal means), `2025 warm` (`1.34 t/d`), and `2025 cool` (`>= 2.26 t/d` anchored on continuous stabilisation at `~3.5 t/d` from `5 July 2025`).
-2. **Woolley, Moreno & Semmens (June 2026) Observation & Effort Tables ([`data/historical-observations.csv`](../../data/historical-observations.csv), [`data/historical-survey-effort.csv`](../../data/historical-survey-effort.csv)):**
-   - Strictly separates **predictor effort covariates** (`cpue_deployments`, `mean_soak_hours`, `seasons_sampled_list`, `sampling_window_predictor`) from **evaluation-only outcomes** (`observed_peak_season_eval`: `winter_highest`, `spring_highest`) so seasonal peaks never leak as model predictors.
-   - Uses exact Table 1 / Fig. 2 catches (`158, 45, 24, 57, 101, 105`), length samples (`161, 44, 24, 50, 99, 104`), `<600 mm` juveniles (`30, 1, 6, 10, 11, 8`), AND **Figure 8 raw spatial totals (`163, 45, 25, 57, 102, 105`)** with exact WHA/TH/SB shares (`2024 WHA = 45%`, `TH = 51%`, `SB = 4%`).
-3. **Moreno et al. (2020) Table 2 Individual Telemetry ([`data/telemetry-2019-individuals.csv`](../../data/telemetry-2019-individuals.csv)):**
-   - All `25` tagged skates (`MS06–MS30`; `11` dead: `8` in `Jan–Apr`, `3` in `May–Jul`; `7` right-censored array exits; `7` survivors at `344–348 d`). Note source Table 2 misprints `2019` on `MS21` & `MS23` `16/11` exits (corrected to `2018-11-16` matching `2 d` & `1 d` at liberty).
-   - Pure base-R Kaplan–Meier benchmark yields **`0.4339 ± 0.1162 SE`** (`all exits survive = 0.560`, `Grant imputation = 0.440`, `in-array = 0.3889`; implied conditional 348-day excess mortality `0.3862`).
+### What a monthly profile misses
 
----
+The [logger audit](../../data/logger-vs-profile-diagnostics.csv) distinguishes 93 comparisons on actual cast days at 9–11 m from 345 zone-month comparisons across depth classes. WHA and WHA2 are separate instrument series. The near-farm 10 m series uses its regular native clock after rounding Excel times to the nearest second. Gordon River bottom observations are shallow. King River bottom observations without a nominal depth do not enter a depth match. The retained monthly records span parts of 2013–2024.
 
-## 3. Amended Pre-Fit `V1` Inference, Likelihood & Non-Circular Rejection Protocol
+| WHA 10 m record | Logger median | Profile median | Difference in mg/L |
+|---|---:|---:|---:|
+| 27 April 2019 | 2.065 | 6.740 | −4.675 |
+| April 2019 | 2.180 | 6.955 | −4.775 |
+| 21 May 2019 | 1.925 | 5.160 | −3.235 |
+| May 2019 | 1.870 | 6.743 | −4.872 |
 
-Phase 3C.1 reopened and corrected three structural flaws in the frozen Phase 3B.1 protocol ahead of real-data fitting (`R/historical_v1.R`):
+On 27 April, 72 readings gave a 10th–90th percentile range of 1.830–2.489 mg/L. Two nearby casts and a fixed logger can sample different water. These contrasts cannot determine the exposure of tagged animals, prove an instrument fault or identify the cause of mortality. The event model therefore estimates excess loss separately from the monthly oxygen response.
 
-1. **Monthly Environmental Exposure (Replacing Seasonal Medians):** Because `do_survival_modifier()` is non-linear and transient hypoxia dips drive acute egg mortality, cohort survival uses monthly resolved forcing. For a WHA `5–15 m` egg cohort over `Aug 2022–Feb 2023`, monthly exposure gives **`40.8%` cumulative survival vs. `53.6%` under seasonal medians** (`12.8 pp` gap; `T25`).
-2. **Joint Likelihood $\mathcal{L}(\theta \mid H_k)$ without Shared-Denominator Covariance or Double-Counting:**
-   - **Standardised Catch Counts (`2014, 2021–2025`):** Negative Binomial log-likelihood directly on `cpue_catches` (`mu_y = effort_y × pred_cpue_rate_y`), eliminating spurious covariance induced by dividing every year by the `2014` baseline.
-   - **Juvenile `<600 mm` Composition:** Binomial log-likelihood on `length_sample_n` and `juveniles_lt600mm_n` evaluated under unified monthly VBGF length selectivity `g(L)` (`L50 = 560 mm`, `slope = 0.025 mm⁻¹`).
-   - **Spatial Composition (`Figure 8`):** Overdispersion-adjusted (`phi = 0.85`, respecting `±0.5 pp` integer rounding) Multinomial log-likelihood across WHA/TH/SB totals (`163, 45, 25, 57, 102, 105`). The `2014` spatial split enters **exactly once** (auxiliary `mh_2014_raw_catch_share_*` rows marked `INCLUDED_IN_SPATIAL_LIKELIHOOD_DO_NOT_DOUBLE_COUNT`).
-   - **Individual 2019 Telemetry Likelihood (Zero Prior Double-Use):** Exact piecewise-constant monthly hazard survival log-likelihood across all `25` skates (`right_censored_km` primary; `exits_survive` and `exits_die` sensitivities), entered once in the likelihood with no duplicate prior penalty.
-   - **Temporal CV & Fold Locks:** `2014–2022 → 2023–2025` split evaluation uses `include_full_sample_aux = FALSE` (excluding `10/10` same-site recaptures & sex ratio) and explicit `include_telemetry = FALSE` on `2023–2025` holdout evaluation.
-3. **Non-Circular Model Selection & Simulation-Calibrated Rejection Rules:**
-   - **Outcome-conditioned prior decline screening removed:** `H0` and `HQ` are no longer pre-filtered by empirical `2014 → 2022` CPUE drops; all 7 hypotheses enter likelihood/AICc competition symmetrically.
-   - **Simulation-calibrated GOF rejection ($p < 0.05$):** Composite GOF deviance thresholds must be calibrated via parametric bootstrap with **refitting (`B ≥ 200`)** per candidate hypothesis rather than fixed heuristic $\chi^2$ cutoffs, allowing genuinely indistinguishable hypotheses (e.g. `HQ/HM/H0` ambiguity documented in [`v1-synthetic-recovery-report.md`](v1-synthetic-recovery-report.md)) to co-survive cleanly into policy robustness evaluations.
-4. **Strict Out-of-Sample CKMR Pre-Registration Lock:** Detailed in [`ckmr-preregistration-lock.md`](ckmr-preregistration-lock.md); all 3 `ckmr_adult_*` rows remain `LOCKED_OUT_OF_SAMPLE` (`NA`) and completely unseen until Phase 3C.2 posterior predictions are frozen and committed.
+### Oxygenation and netting
+
+[Ross et al. (2026), pp. 21 and 49](https://www.frdc.com.au/sites/default/files/products/2023-087-DLD.pdf) describe the stages of oxygen injection. Daily means interpolated from the milestones are assumptions. Weighting the monthly proxies by days gives 0.1474 and 0.9822 t/day in warm and cool 2024, then 1.7779 and 2.4296 in 2025. They supersede the inconsistent seasonal annotations at [the original 3C.1 snapshot](https://github.com/BWBrook/maugean-skate-pva/tree/b7c649e). The observed oxygen series already includes any effect of the trial. The hindcast adds no further oxygen for injection.
+
+The monthly gillnet mortality schedule is a scenario assumption of 0.020 per year before November 2023, 0.010 for the following year and 0.002 from November 2024. Two alternatives remove this increment or restrict it to skates at least 550 mm long. These choices address possible overlap with ordinary mortality and uncertainty about juvenile vulnerability.
+
+## Six monitoring years
+
+[Woolley, Moreno & Semmens (2026)](https://www.utas.edu.au/__data/assets/pdf_file/0005/1943078/2025-Macquarie-Harbour-Maugean-skate-population-status-and-monitoring-report.pdf) provide separate denominators. Table 1 filters deployments for the catch-rate analysis. Figure 2 describes size, Figure 8 describes location and Appendix 1 includes the broader catch pool. The [figure extraction](../../scripts/digitise_woolley.py) uses the archived file digest, integer bar heights and published totals. WHA means the World Heritage Area, TH means Table Head.
+
+| Year | Table 1 catches / deployments | Mean soak (h) | Fig. 2 <600 mm / measured | App. 1 <600 mm / classified | Fig. 8 WHA / TH / other |
+|---|---:|---:|---:|---:|---:|
+| 2014 | 158 / 328 | 2.7 | 30 / 161 | 26 / 156 | 14 / 111 / 38 |
+| 2021 | 45 / 380 | 1.9 | 1 / 44 | 1 / 44 | 8 / 32 / 5 |
+| 2022 | 24 / 420 | 1.6 | 6 / 24 | 6 / 23 | 13 / 6 / 6 |
+| 2023 | 57 / 300 | 1.8 | 10 / 50 | 10 / 50 | 22 / 30 / 5 |
+| 2024 | 101 / 315 | 1.5 | 11 / 99 | 8 / 100 | 47 / 52 / 3 |
+| 2025 | 105 / 424 | 1.6 | 8 / 104 | 8 / 104 | 46 / 47 / 12 |
+
+- Figure 2 percentages and sex totals define the primary small-fish sample. The 600 mm cutoff is an observed length class. Age and maturity remain latent. The appendix totals in the two size columns differ from its length-frequency totals in 2014, 2022 and 2024. Use those two columns together in the alternative analysis.
+- The [length histogram](../../data/historical-length-bins.csv) preserves the 9 male fish in 2014 and 18 in 2025 whose exact bins the digitisation could not recover. Bounds allow any placement of those fish and any position within each recorded bin. Neither binned lengths nor their back-calculated ages supply a second likelihood.
+- In Figure 8, 47 of 102 gives 46% in the WHA in 2024. Extra areas were sampled, so the remainder after TH and WHA cannot be assigned to Swan Basin. The focal comparison conditions on TH plus WHA. It remains sensitive to effort by site, which is unavailable.
+- The [19 seasonal estimates](../../data/historical-seasonal-cpue.csv) are digitised from Figure 9. Their uncertainty and dependence preclude using a seasonal ratio as an additional likelihood. No published peak-season label enters a predictor. Table 1 counts divided by rounded net-hours need not reproduce the report's mean of seasonal estimates.
+
+## Tagged animals and the abundance anchor
+
+[Moreno et al. (2020), Table 2 and p. 28 footnote 2](https://www.frdc.com.au/sites/default/files/products/2016-068-DLD.pdf) record 25 tagged skates, 11 deaths, seven exits and seven survivors. The printed death date denotes the last day alive. Risk starts the day after tagging. Death occurs the day after the last-live date. This gives 4,620 surviving animal-days and 11 event days, with eight deaths in January–April and three in May–July 2019. The calendar takes precedence over isolated one-day discrepancies in follow-up or detection columns. A Kaplan–Meier summary using the reported follow-up durations gives 0.434 (Greenwood SE 0.116). The event-time likelihood uses the dates once.
+
+The [window and exit diagnostics](v1-audit/telemetry.csv) use 0.695 annual background survival for large tagged animals. Under independent right censoring, fitted cumulative excess loss is 0.287 over January–April, 0.441 over January–July or 0.396 under a constant excess hazard over the monitoring year. These refer to different durations. Windows were chosen with knowledge of the timing of deaths. Exit fates and tag representativeness are uncertain.
+
+[Bell et al. (2016), pp. 19, 48–49 and 60](https://www.frdc.com.au/sites/default/files/products/2013-008-DLD.pdf) report the closed-population Chao estimate of 3,177 (1,827–6,247) using 275 tags and nine recaptures. The estimate spans sampling in 2012–14. The authors flagged underrepresentation of fish below 500 mm and excluded small skates from their interpretation. There was no measured hard cutoff at 550 mm. The analysis treats it as a 2014 scale proxy, pairing a vulnerability threshold of 550 mm with the historical all-free-swimmer interpretation. A count-rate intercept can absorb either scale. The surveys cannot identify which is correct.

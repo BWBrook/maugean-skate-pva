@@ -1,12 +1,17 @@
-# Evidence Dossier (`docs/evidence/`)
+# Evidence and analysis guide
 
-Phase 1 populates this directory by combining Barry's local reference materials (`archive/`, gitignored) with live 2023–2026 public literature and agency reports.
+## Sources and scope
 
-## Target Phase 1 artefacts
+- [Archive catalogue](archive-catalogue.csv) and [literature synthesis](literature-2023-2026.md) cover the early evidence and reconstruction of the Grant analysis. The underlying third-party documents are excluded from Git.
+- [Historical observations and forcing](v1-historical-data.md), [data dictionary](../../data/README.md) and [source manifest](../../data/source-manifest.csv) document the later public-data audit.
+- [Conceptual model](conceptual-model.md) sets out the larger design. The [V1 protocol](v1-conditional-protocol.md) specifies the hypotheses actually implemented for the conditional hindcast.
 
-1. **`archive-catalogue.csv`** — Complete inventory of files in local `archive/` (filename, document type, author/agency, year, topic tags, extracted quantitative highlights, and whether superseded by 2023–2026 sources). Do not dump verbatim third-party copyrighted text.
-2. **`literature-2023-2026.md`** — Structured, verified synthesis of 2023–2026 public literature, IMAS/UTAS technical reports, NRE Tas / DCCEEW updates, oxygenation trials, captive breeding/hatching updates, gillnet closures, and abundance/eDNA/telemetry trends, with full citations, DOIs, or stable URLs.
-3. **`conceptual-model.md`** — Biological lifecycle order, temporal resolution (`dt`), abstract spatial zoning (Macquarie Harbour zones + Bathurst Harbour coastal route), environmental/hypoxia driver formulation, anthropogenic mortality & conservation levers, hindcast benchmarks, and explicit unresolved uncertainties.
-4. **Companion machine-readable tables under `data/`:**
-   - `data/parameter-evidence.csv` — formatted directly for `OpenPVA::pva_model(params = read.csv(...))` (`parameter, value, type, unit, source, notes` plus companion uncertainty bounds where needed);
-   - `data/vital-rates.csv` — age/stage/sex vital-rate schedule compatible with `OpenPVA::pva_model(rates = ...)`.
+## Checks and independent review
+
+- [Phase 2 design review](phase2-cross-lab-review.md) and [V1 methods review](phase3c-review.md)
+- [Integration and accounting checks](v0-verification-report.md)
+- [Synthetic recovery, sensitivity, coverage and power](v1-synthetic-recovery-report.md) and [compact tables](v1-audit/)
+- [CKMR target definitions and lock](ckmr-preregistration-lock.md)
+- [Reproduction guide](v1-reproduction.md)
+
+The earlier evidence records remain available for provenance. For monitoring denominators, source precedence and inferential use, the dated V1 documents above take precedence.

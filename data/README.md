@@ -1,24 +1,44 @@
-# Public Derived Data (`data/`)
+# Public data and model inputs
 
-Small, public, properly attributed tabular inputs live here with full source citations in [`docs/evidence/`](../docs/evidence/README.md).
+The tracked CSVs are sufficient to run the model and its checks. The [historical data notes](../docs/evidence/v1-historical-data.md) describe the source decisions and limitations. The [forecast protocol](../docs/evidence/v1-conditional-protocol.md) specifies which observations enter each likelihood.
 
-Never commit raw third-party PDFs, bulk source workbooks (`> ~1 MB`, kept exclusively in gitignored `data-raw/`), local `archive/` files, or regenerable `outputs/`.
+## Demographic schedules
 
-## Schema & Provenance Notes
+[parameter-evidence.csv](parameter-evidence.csv) holds 81 entries. The original 43 reference values and 16 structural choices are joined by 22 V1 parameters. Bounds describe sensitivity ranges. They become probability distributions only where the protocol specifies weights. The historical observation model uses annual dispersion `v1_count_size`, separate from per-deployment `cpue_nb_dispersion_k`. The genetic coefficient is the haploid slope required by `OpenPVA::inbreeding_multiplier()`.
 
-### `data/parameter-evidence.csv` & `data/vital-rates.csv`
-- **`parameter-evidence.csv`** (`59` parameters: `43` Phase 1 reference + `16` Phase 2 structural/observation/oxygenation/genetics parameters), directly compatible with `OpenPVA::pva_model()` and `describe_parameters()`. Note `inbreeding_lethal_equivalents` encodes the **haploid slope $\beta = 2B/2$** matching `OpenPVA::inbreeding_multiplier()`.
-- **`vital-rates.csv`** (`28` rows: ages `0–13` `"F"`/`"M"`). Static egg/hatchling columns are deterministic reference benchmarks (`E = 24, H = 0.55, b = 0.85`). Model builders (`R/parameters.R`) compute survival, maturation hazards, fecundity, longevity (`10 / 13 / 17 yr`), and matched-productivity archetypes dynamically from resolved parameters with **zero silent $J$ compensation** during perturbations.
+[vital-rates.csv](vital-rates.csv) contains both sexes at ages 0–13. Terminal survival and uncapped survival have separate columns. The static reproductive benchmarks use 24 eggs, hatch probability 0.55 and breeding probability 0.85. [Schedule builders](../R/parameters.R) resolve current parameters before constructing maturity, survival and reproduction. Matching productivity across archetypes requires an explicit choice.
 
-### Environmental & Logger Data (`data/historical-*.csv`, `data/epa-bemp-site-mapping.csv`) *(Phase 3B.1–3C.1)*
-- **`data/epa-bemp-site-mapping.csv`:** Coordinate-based mapping (`BEMP_DO`, `EPA_DO`, `BEMP_EPA_TEMP`) to `MH_SwanBasin`, `MH_TableHead`, `MH_WHA`, or `MH_Pre2002_Unlocated` (`Harbour_All` only).
-- **`data/historical-forcing-monthly-2011-2025.csv`** *(New in Phase 3C.1, `2,052` rows):* Zone × month × depth-stratum (`0-5m`, `5-15m`, `>15m`) monthly DO (`% sat`), temperature (`°C`), MHOP (`t/d`), and gillnet closures (`Oct 2011–Dec 2025`). Uses the Aug 2024 EPA BEMP `sonde data` worksheet as primary direct `ODOsat` (`154/154` months, `1,386/1,386` cells, recovering `Aug–Sep 2021` & `May 2023`) and zone-calibrated Benson–Krause conversions (`~26.2–26.9 PSU` at `5–15 m`, eliminating the previous `-3.73 pp` TH/SB bias) for `Aug 2024–Dec 2025`. Produced deterministically & idempotently by `scripts/ingest_epa_bemp_data.py`.
-- **`data/historical-do-monthly.csv` & `data/historical-temp-monthly.csv`:** Zone/Harbour-level monthly DO (`% sat` + `mg/L`) and temperature summaries (`1993–2026`).
-- **`data/historical-logger-monthly.csv` (`395` rows) & `data/logger-vs-profile-diagnostics.csv` (`464` rows)** *(New in Phase 3C.1):* Continuous mooring logger aggregates (`WHA`, `NearFarm`, `KellyChannel`, `KingRiver`, `GordonRiver`, `2014–2025`) and paired comparison metrics vs. BEMP profile casts (documenting e.g. `2019-04-27` `WHA 10 m` `2.06 mg/L` vs. `WH2/WHN` `6.74/6.73 mg/L`).
-- **`data/historical-forcing-2005-2025.csv` (`42` rows):** Semi-annual `2005–2025` forcing (`40/42` empirical DO rows; Ross et al. 2026 MHOP timeline including `2025 cool >= 2.26 t/d`).
+## Survey and tag data
 
-### Survey Effort, Monitoring & Individual Telemetry (`V1`) *(Phase 3C.1)*
-- **`data/historical-survey-effort.csv`** *(New in Phase 3C.1, `6` rows):* Predictor-only Woolley et al. (2026) survey schedule (`cpue_deployments`, `mean_soak_hours`, `seasons_sampled_list`, `sampling_window_predictor`), strictly segregated from `observed_peak_season_eval`.
-- **`data/historical-observations.csv` (`6` rows: `2014, 2021–2025`):** Standardised CPUE catches (`158, 45, 24, 57, 101, 105`), Figure 8 raw spatial totals (`163, 45, 25, 57, 102, 105`), length samples (`161, 44, 24, 50, 99, 104`), `<600 mm` juveniles (`30, 1, 6, 10, 11, 8`), and exact zone catch shares (`2024 WHA = 45%`).
-- **`data/telemetry-2019-individuals.csv`** *(New in Phase 3C.1, `25` rows):* Individual follow-up days and fates (`MS06–MS30`, `11` dead, `7` exited/censored, `7` survived) transcribed verbatim from Moreno et al. (2020) Table 2 (`FRDC 2016-068`), supporting Kaplan–Meier (`0.4339 ± 0.1162 SE`) and event-time survival likelihoods.
-- **`data/historical-auxiliary-targets.csv` (`15` rows):** Separates `ACTIVE_TARGET` (`2014` Chao `Mth`, `2019` KM survival `0.434`), `INCLUDED_IN_SPATIAL_LIKELIHOOD_DO_NOT_DOUBLE_COUNT` (`2014` spatial split), `FULL_SAMPLE_ONLY_SPANS_CV_FOLDS` (`10/10` recaptures, `389/791` sex ratio), `PROVISIONAL_POP_ALLOCATION_NOT_TARGET` (`55/25/20`), and **3 `LOCKED_OUT_OF_SAMPLE` CSIRO NESP 4.25 CKMR rows** (`observed_value = NA`). See [`docs/evidence/v1-historical-data.md`](../docs/evidence/v1-historical-data.md).
+| File | Source and interpretation |
+|---|---|
+| [historical-survey-effort.csv](historical-survey-effort.csv) | The six sampling designs from Woolley, Moreno & Semmens (2026), Table 1, Fig. 9 and Appendix 1. Strings of representative months are assumptions. The predictor file omits catch outcomes. |
+| [historical-observations.csv](historical-observations.csv) | Filtered catches from Table 1, the raw pool and two named site counts from Fig. 8, and the number below 600 mm among fish with lengths in Fig. 2. Published CPUE and ages provide dependent checks. |
+| [historical-appendix1.csv](historical-appendix1.csv) | All deployments, years and length groups transcribed from the appendix. The six comparable rows give an alternate size series. Several totals differ from Fig. 2. |
+| [historical-length-bins.csv](historical-length-bins.csv) | Digitised 10 mm bin centres by sex in Fig. 2. An empty centre means the bar location is unresolved. Include these counts in bounds. |
+| [historical-seasonal-cpue.csv](historical-seasonal-cpue.csv) | Nineteen digitised seasonal estimates and error bars from Fig. 9, in fish per net-hour. They reuse the annual catches. |
+| [telemetry-2019-individuals.csv](telemetry-2019-individuals.csv) | Release, last-live dates and outcomes of 25 skates from Moreno et al. (2020), Table 2. Time at risk is reconstructed from dates. |
+| [historical-auxiliary-targets.csv](historical-auxiliary-targets.csv) | The Chao abundance scale, summaries and diagnostics, allocation assumptions and three empty close-kin mark-recapture (CKMR) targets. Site shares only enter a sensitivity. The [lock](../docs/evidence/ckmr-preregistration-lock.md) governs CKMR. |
+
+## Environmental data
+
+| File | Resolution and use |
+|---|---|
+| [epa-bemp-site-mapping.csv](epa-bemp-site-mapping.csv) | Crosswalk between public water-quality stations and zones. Unlocated older stations contribute only to harbour summaries. |
+| [historical-do-monthly.csv](historical-do-monthly.csv) and [historical-temp-monthly.csv](historical-temp-monthly.csv) | Monthly station aggregates for the harbour and its zones. Oxygen concentration in mg/L and saturation in percent are distinct. |
+| [historical-forcing-monthly-2011-2025.csv](historical-forcing-monthly-2011-2025.csv) | Oct 2011–Dec 2025. Of 2,052 rows, 1,539 cover the three model zones and three depth strata, and 513 are harbour summaries. The fused series prioritises direct saturation measurements. |
+| [historical-forcing-2005-2025.csv](historical-forcing-2005-2025.csv) | Forty-two warm and cool seasons. The hindcast uses this coarser source through Sep 2011. A warm year starts the previous November. Oxygenation rates interpolate operational milestones. |
+| [historical-logger-monthly.csv](historical-logger-monthly.csv) and [logger-vs-profile-diagnostics.csv](logger-vs-profile-diagnostics.csv) | 378 site, depth and month records, 93 same-day comparisons and 345 zone-month comparisons. These diagnose exposure uncertainty. |
+
+## Rebuild from public sources
+
+The [source manifest](source-manifest.csv) gives the official URL and SHA-256 digest for each of nine inputs. The following commands need `uv` and Poppler. They retain documents and workbooks under the ignored `data-raw/epa/` directory. A changed file fails verification. Investigate a source revision before changing a digest.
+
+```sh
+uv run scripts/check_public_sources.py --fetch
+uv run scripts/ingest_epa_bemp_data.py
+uv run scripts/digitise_woolley.py
+Rscript --vanilla scripts/check_v1.R
+```
+
+The two extraction scripts regenerate the environmental tables and digitised monitoring summaries. The reported six-year totals in `historical-observations.csv`, effort, Appendix 1 and telemetry are checked transcriptions. The scripts do not reconstruct them by optical character recognition. Keep originals, intermediate images and bulk simulation results out of Git.

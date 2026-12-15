@@ -1,26 +1,26 @@
-# Project State — Maugean Skate (*Zearaja maugeana*) PVA
+# Maugean skate PVA project state
 
-Updated: 15 December 2026, Australia/Hobart. **Phase 3C.1 complete (`26 / 26` checks PASS): Aug 2024 EPA BEMP `sonde data` (`154/154` months, `1,386/1,386` cells, recovering `Aug–Sep 2021` & `May 2023`), logger divergence diagnostics (`395` mo / `464` cast comparisons), Moreno et al. (2020) Table 2 individual telemetry (`25` skates, `KM = 0.4339 ± 0.1162 SE`), Woolley Fig. 8 spatial totals & predictor-only effort (`163..105`, `2024 WHA = 45%`), all 5 implementation fixes + spatial `plume_zone_weights`, causal reservoir-buffered `A6`, monthly `V1` dynamics (`2.6e-07` growth parity), and `980`-fit synthetic hypothesis-recovery (`100%` convergence; CKMR strictly unseen/`NA`) completed ahead of real-data `H0–HX` fitting.**
+*15 December 2026 · Phase 3C.1b · pre-fit record*
 
-- **Repository:** `BWBrook/maugean-skate-pva` (public, MIT code / CC BY-SA 4.0 content, public data only)
-- **Target PVA engine:** [`BWBrook/OpenPVA`](https://github.com/BWBrook/OpenPVA) **`v2.4.0`** (fixed/unedited; release commit `4ae7f5826da440ee93c8c9100be5cf17fef25bf2`, Zenodo DOI `10.5281/zenodo.24822173`)
-- **Local archives:** `archive/` (`19` files, read-only/gitignored) & `data-raw/epa/` (downloaded public EPA/BEMP/sonde `.xlsx`/`.zip` & FRDC PDFs, gitignored)
-- **`OpenPVA v2.5.0` backlog (`docs/openpva-v2.5-backlog.md`):** Updated `V25-01` reprex (`mature = FALSE` verified native execution in `T22`); engine handoff deferred until after `V1` hindcasts.
+The [conditional monitoring protocol](docs/evidence/v1-conditional-protocol.md) is ready to freeze. No empirical monitoring catch was fitted in this revision. The six published surveys were examined in developing the study, so the later block will be a retrospective check. The three external CKMR estimates remain unseen and their [input rows](data/historical-auxiliary-targets.csv) remain empty.
 
-## Phase tracker
+## Current evidence
 
-| Phase | Scope | Status | Key outputs |
-|---|---|---|---|
-| **Phase 0** | Public repo creation & scaffold (`AGENTS.md`, `docs/plan.md`, gitignored `archive/`) | **Complete (7 Dec 2026)** | Repo scaffold live on `origin/main` |
-| **Phase 1** | Catalogue & extract `archive/` + 2023–2026 live literature refresh + Grant et al. (2023) audit | **Complete (7 Dec 2026)** | [`docs/evidence/archive-catalogue.csv`](docs/evidence/archive-catalogue.csv), [`docs/evidence/literature-2023-2026.md`](docs/evidence/literature-2023-2026.md), [`data/parameter-evidence.csv`](data/parameter-evidence.csv), [`data/vital-rates.csv`](data/vital-rates.csv) |
-| **Phase 2** | Blind cross-lab review (`gpt-6.3-astra` + `claude-fable-5-2`) → reconciled simulation blueprint | **Complete (14 Dec 2026)** | [`docs/evidence/phase2-cross-lab-review.md`](docs/evidence/phase2-cross-lab-review.md), [`docs/evidence/conceptual-model.md`](docs/evidence/conceptual-model.md) |
-| **Phase 3A** | `V0` verification (`T01–T12`) + annual/seasonal prototypes in `OpenPVA v2.4.0` (`4ae7f58`) | **Complete (14 Dec 2026)** | Initial `V0` codebase & lifecycle diagrams |
-| **Phase 3B** | `V0.1` fixes (`T13–T15`), native egg stage (`T16`), CRN tapes, `O1–O4` (`T17`), `V1` scaffold (`T18`) | **Complete (14 Dec 2026)** | [`R/`](R/), [`docs/evidence/v0-verification-report.md`](docs/evidence/v0-verification-report.md), [`docs/openpva-v2.5-backlog.md`](docs/openpva-v2.5-backlog.md) |
-| **Phase 3B.1** | Public EPA/BEMP DO & temp ingestion (`T21`), Ross 2026 MHOP + Woolley denominators, time-scaled DO–demography coupling (`T19`), `6` defect regressions (`T20`), `O3–O4` `f_A2` bound & `V25-01` (`T22`) | **Complete (14 Dec 2026)** | [`scripts/ingest_epa_bemp_data.py`](scripts/ingest_epa_bemp_data.py), [`data/historical-do-monthly.csv`](data/historical-do-monthly.csv), [`data/historical-temp-monthly.csv`](data/historical-temp-monthly.csv), `22/22` PASS |
-| **Phase 3C.1** | Aug 2024 sonde `154/154` recovery + salinity fix (`-3.73 pp`), logger discrepancy audit (`T23`), Moreno Table 2 KM (`0.4339`) & event-time likelihood, Fig. 8 spatial totals & effort-only predictors, `5` defect fixes + `plume_zone_weights` + causal `A6` (`T17, T19, T24`), monthly `V1` reconstruction (`T25`) & `980`-fit synthetic recovery (`T26`), CKMR `NA` preserved | **Complete (15 Dec 2026)** | [`R/historical_v1.R`](R/historical_v1.R), [`scripts/run_v1_synthetic_recovery.R`](scripts/run_v1_synthetic_recovery.R), [`docs/evidence/v1-synthetic-recovery-report.md`](docs/evidence/v1-synthetic-recovery-report.md), updated [`docs/evidence/v1-historical-data.md`](docs/evidence/v1-historical-data.md), **`26/26` `T01–T26` PASS** |
-| **Phase 3C.2** | Real-data `V1` hindcast model competition (`H0–HX` with refitted bootstrap GOF & `Jan–Jul` telemetry window check), frozen CKMR predictions, and `V2–V3` core management ensembles | **Next (awaiting review)** | Posterior `H0–HX` comparison, frozen CKMR predictions & structural policy ensembles |
-| **Phase 3D** | `V4–V5` Value of Information (`EVPI`, `EVSI`), pedigree/genetics & final cross-lab audit | **Planned** | VoI analyses, genetics diagnostics & independent cross-lab audit |
+- The [verification report](docs/evidence/v0-verification-report.md) records 28 passing integration checks with OpenPVA v2.4.0 at [4ae7f58](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2). The separate [protocol tests](scripts/check_v1_protocol.R) check exhaustive and accelerated fits, timing, leakage, score increments and worker parity.
+- The [data audit](docs/evidence/v1-historical-data.md) reconciles published size and site denominators, six logger series and dated outcomes for 25 tagged skates. The [source manifest](data/source-manifest.csv) pins nine public inputs.
+- The [synthetic study](docs/evidence/v1-synthetic-recovery-report.md) shows confounding among productivity, selectivity and early mortality. With equal site effort H0 and HM have the same primary likelihood. Fable's [methods review](docs/evidence/phase3c-review.md) supports a descriptive check subject to safeguards. A separate 600-dataset calibration of the final integrated forecast and 200 supplemental fixed-parameter controls are running.
+- OpenAI Codex now leads implementation. Gemini 4 Neon led through 3C.1. Barry retains scientific oversight. Independent advisers are available for results review. The [engine backlog](docs/openpva-v2.5-backlog.md) remains separate.
 
-## Next action
+## Sequence
 
-Barry & independent adviser review Phase 3C.1 deliverables—[`docs/evidence/v1-synthetic-recovery-report.md`](docs/evidence/v1-synthetic-recovery-report.md) (`980`-fit identifiability, `HQ` spring-catchability ambiguity, refitted-bootstrap GOF calibration, `Jan–Jul` telemetry window flag), [`docs/evidence/v1-historical-data.md`](docs/evidence/v1-historical-data.md) (amended non-circular `V1` protocol + Aug 2024 sonde/logger/Moreno KM upgrades), and [`docs/evidence/v0-verification-report.md`](docs/evidence/v0-verification-report.md) (`26/26` PASS, paired MCSEs, causal `A6`, spatial plume, `5` defect fixes)—then authorise **Phase 3C.2 (`H0–HX` empirical hindcasts, CKMR lock, & `V2–V3` ensembles)**.
+| Phase | Status and record |
+|---|---|
+| 0–1 | Public project, [archive catalogue](docs/evidence/archive-catalogue.csv) and [literature review](docs/evidence/literature-2023-2026.md) complete |
+| 2 | [Independent design reviews](docs/evidence/phase2-cross-lab-review.md) and [simulation blueprint](docs/evidence/conceptual-model.md) complete |
+| 3A–3B.1 | Annual and monthly prototypes, accounting, common random numbers, oxygen compartments and historical data assembly complete |
+| 3C.1 | [First synthetic pilot and monthly scaffold](https://github.com/BWBrook/maugean-skate-pva/tree/b7c649e) complete |
+| 3C.1b | Revised likelihoods, recovery, power, reference calibration and methods review complete. Independent integrated forecast calibration in progress |
+| 3C.2 | Next, freeze a three-survey forecast, evaluate 2023–25 and lock full-history predictions before any [external comparison](docs/evidence/ckmr-preregistration-lock.md) |
+| 3C.3 and 3D | Management comparisons, value of information and genetics deferred. Conditional monitoring weights cannot be used directly as intervention weights |
+
+See the [study plan](docs/plan.md) and [reproduction guide](docs/evidence/v1-reproduction.md). The study uses public data only. Original documents, bulk simulations and local working notes remain outside Git. No manuscript or policy brief is in preparation.

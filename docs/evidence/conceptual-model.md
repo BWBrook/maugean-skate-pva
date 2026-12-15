@@ -146,35 +146,33 @@ flowchart LR
 
 ---
 
-## 6. Competing Monitoring Hypotheses, Observation Models & Hindcast Protocol
+## 6. Monitoring hypotheses and the historical check
 
-### 6.1 Seven Competing Explanations for 2014–2025 Patterns
+*Amended 15 December 2026 after the [independent methods review](phase3c-review.md) and before fitting monitoring catches. The [executed protocol](v1-conditional-protocol.md) specifies the parameter support and comparisons. The wider management design below remains provisional.*
 
-Run as constrained mechanistic hypotheses/mixtures sharing identical known intervention dates (1 Nov 2023 soak rules, 1 Nov 2024 recreational ban):
+### 6.1 Seven explanations
 
-| ID | Dominant Mechanism | Distinguishing Signature |
+| ID | Process varied in V1 | Limitation |
 |---|---|---|
-| **`H0`** | Negative control (weak directional demography, stable $q$) | Survey variance alone tested against observed transitions |
-| **`HE`** | Oxygen-dependent embryo pulse survival | Cohort strength tracks egg-habitat DO with 4–5 yr gear selectivity lag |
-| **`HJ`** | Post-hatch juvenile bottleneck | Substantial hatching offset by nursery/benthic juvenile survival bottlenecks |
-| **`HA`** | Episodic adult mortality & survival recovery | Step shifts in adult abundance/composition tied to 2019-style events |
-| **`HM`** | Inter-zone redistribution vs. local demography | WHA catch surge driven by movement/residence shifts (tested against `10/10` same-site tag recaptures) |
-| **`HQ`** | Seasonal availability & gear catchability (`2024` Aug–Oct window, vertical compression) | Large CPUE/juvenile-odds swings (`5.25×` CPUE, `14.2×` juvenile odds) with stable latent $N$ |
-| **`HX`** | Constrained mixed demographic + observation response | Combined cohort resonance (`2006–08` bulge aging out across `10/13/17 yr` longevities) + DO + variable $q$ |
+| H0 | Operational or replacement productivity, constant availability | Neither background forces a decline fitted to past CPUE |
+| HE | Capsule survival through monthly oxygen exposure | Changes interact with gear selectivity and the productivity setting |
+| HJ | Oxygen response of free swimmers younger than 48 months | The observed size class mixes ages |
+| HA | An excess hazard on larger animals, shared with tagged skates | Tagging and exit fates may affect generalisation |
+| HM | Redistribution among three zones in response to local oxygen | Under common site effort, aggregate counts and sizes coincide with H0 |
+| HQ | Availability by spring, oxygen and fish size | The 2024 survey disproportionately samples spring |
+| HX | Egg exposure, acute loss and spring availability | A retrospective 2006–08 recruitment boost is a sensitivity only |
 
-### 6.2 Observation Models & `N0` State-Variable Sensitivity
+### 6.2 Observation and scale
 
-- **CPUE count model:** Negative-binomial deployment/site–season catches ($\mu_i = e_i q_0 \sum_{a,s} N_{z,a,s,t} v_{z,a,s,t} g(L_{as}) \exp(X_i\beta)$) comparing constant $q$, DO/depth-dependent availability, and constrained random-year $q$. Smooth logistic length selectivity `g(L)` (`cpue_selectivity_l50_mm = 560 mm`, `slope = 0.025 mm⁻¹`) replaces the unmeasured `0.20` step (which predicts `~57%` `<600 mm` catch share vs. `18.6%` observed; `0.20` kept strictly as benchmark).
-- **Composition & derived age:** Multinomial / Dirichlet-multinomial length samples pushed through IMAS's inverse-VBGF estimator so simulated median ages share identical statistical dependence with observed series.
-- **Additional likelihoods & indices:** Tag-recaptures (`10/317`, all at release site, excluded from split CV), Moreno et al. (2020) Table 2 individual 25-skate event-time survival likelihood (`KM = 0.4339 ± 0.1162 SE` across censoring bounds, entered once with zero prior double-use), towed ARIS swept-area index, and CKMR parent-offspring / half-sibling pair simulator.
-- **`N0 = 3,177` estimand branch:** Test `3,177` as (a) all free-swimming skates `0+` vs. (b) gear-vulnerable skates (`≥~550–600 mm`, implying `~17,000–28,000` total free-swimming skates unless gear selectivity differs).
+Use negative-binomial counts with a common catch-rate intercept, uncertain soak exponent and annual dispersion. Model measured fish below 600 mm with a conditional beta-binomial including its binomial limit. The global retention midpoint and slope both vary. Site shares and same-source seasonal and length summaries provide diagnostics. Tag event times enter once, with comparisons excluding tags, varying monitoring exits and changing the event window. Spatial sampling effort, sex ratios, recaptures and age estimates cannot be treated as independent abundance samples.
 
-### 6.3 Tightened Conditional Historical Reconstruction & Pre-Registration (`V1`)
+The 2012–14 Chao estimate anchors two conditional 2014 interpretations. One scales all free swimmers. The other scales only animals above a nominal 550 mm threshold. At reference retention and a central calendar these imply 3,177 versus 19,924 total free swimmers under the operational neutral schedule, and 3,177 versus 14,124 under replacement. The same change in catchability can absorb the scale change. Both mappings therefore remain explicit. See the [anchor calculation](v1-audit/background.csv).
 
-1. **Spin-up & empirical monthly forcing (Phase 3C.1):** Spins up `Nov 2004–Sep 2011` and runs on **monthly** direct Aug 2024 EPA BEMP `sonde data` (`Oct 2011–Jul 2024`) + zone-calibrated Benson–Krause conversions (`Aug 2024–Dec 2025`), because monthly DO variability drives `~12.8 pp` lower cohort survival (`40.8%` vs. `53.6%` WHA mid-depth `Aug 2022–Feb 2023`) than seasonal medians.
-2. **Predictive partitions:** Fit nuisance/mechanistic parameters on `2014` + `2021–2022` (plus 2019 telemetry, excluding full-sample `10/10` recaptures) and evaluate out-of-sample on `2023–2025` (setting `include_telemetry = FALSE` on holdout years). Survey season predictors come strictly from sampling calendars ([`data/historical-survey-effort.csv`](../../data/historical-survey-effort.csv)), with zero peak-season outcome leakage and NB/Multinomial likelihoods eliminating shared-`2014`-CPUE covariance and double-counting.
-3. **Non-circular rejection & synthetic recovery test:** Outcome-conditioned prior decline filtering is removed (`H0` and `HQ` compete symmetrically). Composite GOF rejection ($p < 0.05$) uses refit-calibrated parametric bootstrap thresholds allowing genuinely indistinguishable hypotheses (e.g. `HQ/HM/H0`) to co-survive, pre-verified on `140` synthetic datasets (`980` fits) in [`v1-synthetic-recovery-report.md`](v1-synthetic-recovery-report.md).
-4. **True out-of-sample lock:** Pre-register each hypothesis's predicted **2014–2024 CKMR adult $N$ and adult survival** before CSIRO NESP 4.25 final numbers are published.
+### 6.3 Conditional reconstruction and independent checking
+
+Spin up in November 2004. Use seasonal oxygen through September 2011, then direct monthly saturation and calibrated conversions as described in the [source record](v1-historical-data.md). Treat oxygen and the survey calendar as known exposures. Monthly exposure gives a seven-month hatch probability of 0.4082 for the WHA mid-depth example in August 2022–February 2023. Replacing exposure with seasonal medians gives 0.5360.
+
+Train on 2014, 2021 and 2022 and evaluate the 2023–25 block once. Compare joint log scores with neutral demography and count-only scores with constant-rate and random-walk alternatives. Fit the full history separately. Keep the refitted reference test distinct from the integrated comparison. Retain every conditional prediction with its diagnostic flags. Preserve the [external target lock](ckmr-preregistration-lock.md) through a separate committed prediction archive. The [synthetic experiments](v1-synthetic-recovery-report.md) limit interpretation to conditional prediction.
 
 ---
 
@@ -236,10 +234,11 @@ paired with risk constraints ($P(\min_t N_{\text{mature},t} < 50)$, $P(N_{\text{
 
 ## 9. Staged Ensemble Architecture (`V0–V5`), CRN Protocol & `V0` Acceptance Tests
 
-### 9.1 Six-Stage Workflow (*Phase 3A `V0` Scope Guard Active*)
-> **Phase 3A Scope Note:** `V0` (`T01–T12`) focuses tightly on proving that the annual and seasonal biological machinery, five adviser corrections, cohort accounting, and `OpenPVA v2.4.0` serial/parallel execution work cleanly. Full VoI (`EVPI`/`EVSI`) and active-adaptive MSE controllers (`V4`) remain specified in Section 7.2 for later execution once simpler management comparisons are credible.
+### 9.1 Six-stage workflow
 
-- **`V0` — Deterministic & IBM Verification (12 Executable Acceptance Tests `T01–T12`):**
+The initial 12 checks below cover the Phase 3A engine. The [current verification report](v0-verification-report.md) extends them through T28 and adds independent inference checks.
+
+- **V0 — deterministic and individual-based verification**
   1. `T01`: Engine provenance (`OpenPVA v2.4.0` release commit `4ae7f5826da440ee93c8c9100be5cf17fef25bf2`) & `validate_age_sex_table()` on all CSV rate columns;
   2. `T02`: Analytical benign ($R_0 = 2.32270, \lambda = 1.13512$), operational ($R_0 = 1.97429, \lambda = 1.10685$, age-5 expected hatchlings $= 8.415$), and `10/13/17 yr` cap-only & $M_{CY}$-updated longevity benchmarks;
   3. `T03`: Historical Grant parity (`uncapped s13` in fertility: $R_0 = 1.27444, \lambda = 1.02797$) and corrected collapsed Grant ($R_0 = 1.86549, \lambda = 1.09857$);
@@ -252,7 +251,7 @@ paired with risk constraints ($P(\min_t N_{\text{mature},t} < 50)$, $P(N_{\text{
   10. `T10`: Strict cohort accounting reconciliation (`all(summarise_accounting(res)$reconciled)` and zero residuals) across annual & seasonal models;
   11. `T11`: Bathurst isolation ($N_{\text{Bathurst}} \equiv 0$) and strict observation independence (changing `step_survey()` leaves latent census bit-identical);
   12. `T12`: Null-intervention zero paired difference, exact fixed-seed serial/parallel parity (`workers = 1` vs `workers = 2`), and exported lifecycle diagrams (`plot(model)`).
-- **`V1` — Hindcast Competition (`2005–2025`):** Conditional historical reconstruction + `H0–HX` rejection screen + pre-registered CKMR predictions.
+- **V1 — conditional historical prediction** under the amended protocol in section 6, followed by the external prediction lock.
 - **`V2` — Fractional-Factorial Rank-Flip Screen:** 16-run two-level fractional factorial over all structural factors + matched-`C` vs. uncertain-`C` screen, promoting every factor that flips pairwise rankings into `V3`.
 - **`V3` — Core Structural Ensemble + LHS Parametric Layer:** Admissible core models × actions × climate states, with pre-generated **shared exogenous environmental/catastrophe tapes** per replicate (separate RNG streams for environment, demography, observation, introductions—never relying solely on `seed_by = TRUE`), sequential replicate expansion near zero-straddling ranking boundaries, and explicit 4-way variance reporting (MCSE, process variance, parametric uncertainty, structural divergence).
 - **`V4` — Active-Adaptive MSE & VoI (`EVPI`, `EVSI`, Value of Adaptation)** + **`V5` — 100-yr Conditional & Pedigree/Inbreeding Diagnostics**.

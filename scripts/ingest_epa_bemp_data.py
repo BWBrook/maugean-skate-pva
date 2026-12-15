@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["numpy==2.5.5", "pandas==3.1.2", "openpyxl==3.1.5"]
+# ///
 """
 Idempotent ingestion, QC screening, site-zone mapping, and monthly/seasonal
 aggregation of public EPA Tasmania & BEMP dissolved oxygen, sonde salinity/sat,
@@ -19,6 +23,7 @@ Outputs:
 
 from __future__ import annotations
 
+import calendar
 import io
 import re
 import zipfile
@@ -312,29 +317,26 @@ def load_temp_data() -> tuple[pd.DataFrame, dict, dict[str, tuple[float, float]]
     return df, {"raw": n_raw, "non_null": n_non_null, "in_range": n_range, "dedup": n_dedup, "dropped": n_raw - n_dedup}, coord_lookup
 
 
-def ingest_logger_archive(
-    sonde_clean: pd.DataFrame,
-    epa_df: pd.DataFrame,
-    bemp_prof: pd.DataFrame,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+def ingest_logger_archive(sonde_clean: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Ingest all 6 high-frequency logger workbooks from Request_for_Information.zip."""
     logger_specs = [
-        ("WHA", "MH_WHA"),
         ("WHA2", "MH_WHA"),
+        ("WHA", "MH_WHA"),
         ("NearFarm", "MH_TableHead"),
         ("Kelly", "MH_SwanBasin"),
         ("King River", "MH_SwanBasin"),
         ("Gordon River", "MH_WHA"),
     ]
     monthly_parts = []
-    raw_apr_may_2019 = []
+    daily_parts = []
 
     with zipfile.ZipFile(LOGGER_ZIP) as zf:
         for name in sorted(zf.namelist()):
             if not name.endswith(".xlsx") or "locations" in name.lower():
                 continue
             fname = Path(name).name
-            site_tag, zone = next(((k, z) for k, z in logger_specs if k.lower() in fname.lower()), (fname, "MH_Other"))
+            site_tag, zone = next((k, z) for k, z in logger_specs
+                                  if re.search(rf"_{re.escape(k)}(?:_| |\.)", fname, re.I))
             with zf.open(name) as fh:
                 xl = pd.ExcelFile(io.BytesIO(fh.read()))
                 for sh in xl.sheet_names:
@@ -353,7 +355,14 @@ def ingest_logger_archive(
                     docol = docols[0]
                     tcol = tcols[0] if tcols else None
 
-                    dl["dt"] = pd.to_datetime(dl[dcol], errors="coerce")
+                    # NearFarm 10 m has two clocks. The column named Date Time
+                    # interchanges month and day in part of its Excel cells.
+                    # The native Excel 'time' series has a regular 15 min cadence.
+                    if site_tag == "NearFarm" and sh == "10m":
+                        dl["dt"] = pd.to_datetime(dl["time"], errors="raise").dt.round("s")
+                        assert dl["dt"].diff().dropna().eq(pd.Timedelta(minutes=15)).all()
+                    else:
+                        dl["dt"] = pd.to_datetime(dl[dcol], errors="coerce")
                     dl["do_mgl"] = pd.to_numeric(dl[docol], errors="coerce")
                     dl["temp_c"] = pd.to_numeric(dl[tcol], errors="coerce") if tcol else np.nan
                     dl = dl.dropna(subset=["dt", "do_mgl"]).copy()
@@ -367,10 +376,15 @@ def ingest_logger_archive(
                     sh_low = sh.lower()
                     if "10m" in sh_low:
                         d_band = "5-15m"
-                    elif any(x in sh_low for x in ["20m", "25m", "35m", "bottom"]):
-                        d_band = ">15m" if "m" in sh_low or site_tag in ("NearFarm", "WHA", "WHA2") else "0-5m"
-                    else:
+                    elif sh_low in ("20m", "25m", "35m"):
+                        d_band = ">15m"
+                    elif sh_low == "kelly" or site_tag == "Gordon River":
+                        # Kelly's instrument is at 3 m. Gordon River site depth is 4 m.
                         d_band = "0-5m"
+                    else:
+                        # The 6 m King site straddles 5 m. Top/bottom depths
+                        # are not given, so exclude it from matched depth contrasts.
+                        d_band = "unknown"
 
                     g = dl.groupby(["year", "month"], as_index=False).agg(
                         do_mgl_median=("do_mgl", "median"),
@@ -387,8 +401,7 @@ def ingest_logger_archive(
                     g["depth_stratum"] = d_band
                     monthly_parts.append(g)
 
-                    # Collect daily & Apr-May 2019 comparison snapshots for WHA/NearFarm 10m-35m
-                    if site_tag in ("WHA", "NearFarm", "WHA2") and d_band in ("5-15m", ">15m"):
+                    if sh_low == "10m":
                         daily = dl.groupby(["date"], as_index=False).agg(
                             logger_do_mgl_median=("do_mgl", "median"),
                             logger_do_mgl_q10=("do_mgl", lambda x: float(np.percentile(x, 10))),
@@ -399,9 +412,13 @@ def ingest_logger_archive(
                         daily["zone"] = zone
                         daily["depth_label"] = sh
                         daily["depth_stratum"] = d_band
-                        raw_apr_may_2019.append(daily)
+                        daily_parts.append(daily)
 
     logger_monthly = pd.concat(monthly_parts, ignore_index=True)
+    assert set(logger_monthly.site) == {k for k, _ in logger_specs}
+    assert not logger_monthly.duplicated(["site", "depth_label", "year", "month"]).any()
+    nf = logger_monthly.query("site == 'NearFarm' and depth_label == '10m'")
+    assert list(zip(nf.year, nf.month)) == [(m.year, m.month) for m in pd.period_range("2023-09", "2024-03", freq="M")]
     for c in ["do_mgl_median", "do_mgl_q10", "do_mgl_q90", "temp_c_median", "frac_below_2mgl", "frac_below_4mgl"]:
         logger_monthly[c] = logger_monthly[c].round(3)
     logger_monthly = logger_monthly[
@@ -424,7 +441,7 @@ def ingest_logger_archive(
     diag_mo["diff_logger_minus_profile_mgl"] = (diag_mo["do_mgl_median"] - diag_mo["profile_zone_mgl_median"]).round(3)
 
     # Same-day WHA cast comparisons on overlapping dates (e.g. 2019-04-27 WH2/WHN @ 9-11m vs WHA 10m logger)
-    daily_all = pd.concat(raw_apr_may_2019, ignore_index=True)
+    daily_all = pd.concat(daily_parts, ignore_index=True)
     s_d10 = sonde_clean[(sonde_clean["depth_m"] >= 9.0) & (sonde_clean["depth_m"] <= 11.0)].groupby(
         ["zone", "date"], as_index=False
     ).agg(profile_zone_mgl_median=("do_mgl", "median"), profile_n_sites=("canonical_site", "nunique"))
@@ -706,7 +723,8 @@ def main() -> None:
     for i, r in mf[mf["temp_c_median"].isna()].iterrows():
         mf.at[i, "temp_c_median"] = round(float(t_clim.get((r["zone"], r["month"], r["depth_stratum"]), 14.5)), 3)
 
-    # Add exact monthly MHOP injection rate (Ross et al. 2026) and monthly gillnet mortality (dt = 1/12 yr)
+    # Proxy rates interpolated between operating milestones (Ross et al. 2026).
+    # Historical DO already reflects any exposure, so these are annotations.
     def monthly_mhop_tpd(yr: int, mo: int) -> float:
         if yr == 2024 and mo == 2:
             return 0.18 # Stage 1 Feb 20-27 ~0.75 t/d over 8/29 days
@@ -771,13 +789,6 @@ def main() -> None:
     do_lk = {(int(r["wy"]), str(r["seas"]), str(r["depth_stratum"])): r for _, r in harb_seas.iterrows()}
     tp_lk = {(int(r["wy"]), str(r["seas"]), str(r["depth_stratum"])): float(r["temp_c"]) for _, r in temp_seas.iterrows()}
 
-    mhop_seas = {
-        (2024, "warm"): (0.14, "MHOP: Stage 1 Feb 20-27 + Stage 2 Apr 17-30 (~25 t / 182 d)"),
-        (2024, "cool"): (0.92, "MHOP: Stage 2 May + Aug trial + Stage 3 Oct 15-31 (~170 t / 184 d)"),
-        (2025, "warm"): (1.34, "MHOP: Stage 3 ~3.8 t/d Nov-Dec 2024 (~242 t Oct-Jan) + intermittent Jan-Apr 2025"),
-        (2025, "cool"): (2.26, "MHOP: Intermittent May-Jun + continuous stabilised ~3.5 t/d from 5 Jul 2025 (>=2.26 t/d)"),
-    }
-
     extra_cols = {k: [] for k in [
         "do_emp_shallow_pct", "do_emp_mid_pct", "do_emp_deep_pct",
         "do_bemp_mid_mgl", "do_bemp_deep_mgl", "temp_emp_deep_c",
@@ -816,10 +827,12 @@ def main() -> None:
             extra_cols["temp_data_tier"].append("empirical_bemp_epa_sonde_temp")
         else:
             extra_cols["temp_data_tier"].append("reconstructed_proxy_gap")
-        if (yr, seas) in mhop_seas:
-            val, n_mh = mhop_seas[(yr, seas)]
-            frc.at[idx, "mhop_injected_tpd"] = val
-            frc.at[idx, "notes"] = f"{row['notes']} | {n_mh}"
+        if yr >= 2024:
+            months = pd.period_range(row["period_start"], periods=6, freq="M")
+            rates = [monthly_mhop_tpd(m.year, m.month) for m in months]
+            days = [calendar.monthrange(m.year, m.month)[1] for m in months]
+            frc.at[idx, "mhop_injected_tpd"] = round(float(np.average(rates, weights=days)), 4)
+            frc.at[idx, "notes"] = f"{row['notes']} | MHOP day-weighted monthly proxy, intermittent output uncertain"
         frc.at[idx, "data_tier"] = ("empirical_reported" if "empirical" in do_tier else "reconstructed_proxy") + ";policy_milestone_dated"
         frc.at[idx, "source"] = "EPA Tasmania Aug 2024 Sonde & 2025-2026 REMI; Ross et al. (2026); NRE Tas (2024); Woolley et al. (2026)"
 
@@ -828,7 +841,7 @@ def main() -> None:
     frc.to_csv(FORCING_CSV, index=False)
 
     # --- 6. Ingest 6 logger strings & emit logger-vs-profile diagnostics ---
-    logger_monthly, logger_diag = ingest_logger_archive(sonde_df, epa_df, bemp_prof)
+    logger_monthly, logger_diag = ingest_logger_archive(sonde_df)
     logger_monthly.to_csv(DATA_DIR / "historical-logger-monthly.csv", index=False)
     logger_diag.to_csv(DATA_DIR / "logger-vs-profile-diagnostics.csv", index=False)
 

@@ -6,6 +6,8 @@ This document details the three-phase workflow agreed on 7 December 2026 for bui
 
 ## Architecture of the collaboration
 
+On 15 December 2026 Barry transferred implementation leadership from Gemini 4 Neon to OpenAI Codex. Gemini and Anthropic Claude Fable are available for independent scientific advice. Barry retains final review of research outputs.
+
 - **This repository (`BWBrook/maugean-skate-pva`) & its Repo Agent:** Owns the ecological evidence, literature synthesis, conceptual and quantitative skate PVA models, hindcast/scenario analyses, and cross-lab scientific audits.
 - **`BWBrook/OpenPVA` & the OpenPVA Director (separate adviser session):** Owns the generic, CRAN-clean, pure-base-R `OpenPVA` package (`NeedsCompilation: no`, `R >= 4.1.0`, base/recommended runtime `Imports`, zero hidden global state).
 - **Bridge between the two:** [`docs/openpva-v2.5-backlog.md`](openpva-v2.5-backlog.md). Every time skate modelling exposes a genuinely generalisable limitation or ergonomic paper cut in `OpenPVA v2.4.0`, log a concrete reprex-backed entry there while keeping this study unblocked via local `step_process()` prototypes.
@@ -64,9 +66,11 @@ Catch structural ecological flaws, parameter-scale mismatches, or missing manage
 - Build and mass-conservation-verify `O1–O4` harbour oxygen physics (`R/harbour_physics.R`) and assemble public `V1` historical observation/forcing CSVs plus the CSIRO NESP 4.25 CKMR pre-registration lock (`T13–T18`).
 - Reassess empirical friction findings in [`docs/openpva-v2.5-backlog.md`](openpva-v2.5-backlog.md) against the native monthly egg-stage implementation.
 
-### Phase 3C — `V1` hindcast competition, curated `v2.5.0` handoff & core management comparisons (`V2–V3`)
-- Execute conditional historical reconstruction (`2005–2025`, `H0–HX` hypotheses, out-of-sample CV, CKMR lock).
-- Hand the reassessed, reprex-backed [`docs/openpva-v2.5-backlog.md`](openpva-v2.5-backlog.md) to Barry and the **OpenPVA Director** where justified (`BWBrook/OpenPVA`), and run core management action comparisons across structural models and climate states (`deep` compute for heavy ensembles).
+### Phase 3C — conditional historical analysis and decisions
+
+- **3C.1 and 3C.1b** recover data, verify observation models, examine synthetic recovery, predictive calibration and power, and obtain independent [methods review](evidence/phase3c-review.md). Preserve the [forecast protocol](evidence/v1-conditional-protocol.md) in Git before empirical fitting.
+- **3C.2** fit three survey years and the dated tag record. Commit the forecasts. Score the three later surveys, refit the full history and test assumptions. Commit the [CKMR predictions](evidence/ckmr-preregistration-lock.md) before any external comparison. Independently audit the hindcast and its interpretation.
+- **3C.3** assess readiness for V2–V3 across biological and environmental alternatives. Require a defensible connection from the historical model to the intervention model. Carry structural ambiguity forward explicitly. Keep the [general engine backlog](openpva-v2.5-backlog.md) separate from species code.
 
 ### Phase 3D — `V4–V5` Value of Information, genetics/pedigree diagnostics & final cross-lab audit
 - Extend analyses to Value of Information (`EVPI`, `EVSI`), pedigree/inbreeding (`G0–G3`, `M0–M2`), and long-horizon diagnostics once simpler management comparisons are credible.
