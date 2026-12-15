@@ -139,3 +139,18 @@ Rscript --vanilla scripts/run_v1_handoff.R --workers=16
 Rscript --vanilla scripts/run_v1_restart.R --workers=8
 Rscript --vanilla scripts/summarise_v1_handoff.R --export
 ```
+
+## Oxygen sampling and physical checks
+
+Run the [oxygen checks](v1-oxygen/README.md) and regenerate the figure with the tracked tables. The test reads the matched profiles, runs the four synthetic structures, solves the equilibrium cases and recalculates the statistics. Add `--export` to the R check only to replace the six derived CSVs.
+
+```sh
+Rscript --vanilla scripts/check_v1_oxygen.R
+Rscript --vanilla scripts/plot_v1_oxygen.R
+```
+
+For a separate check against the original August 2024 sonde workbook, place the [manifest version](../../data/source-manifest.csv) in `data-raw/epa/` as described in the [data guide](../../data/README.md). The command verifies the workbook and reconstructs the matched site aggregates. Use `--export` to regenerate the matched table. Individual readings and the workbook stay outside Git.
+
+```sh
+uv run --script scripts/match_v1_profiles.py
+```

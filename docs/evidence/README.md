@@ -2,6 +2,7 @@
 
 ## Monitoring assessment
 
+- [Monitoring station support, oxygen contrasts and compartment checks](v1-oxygen/README.md)
 - [Transition to individuals, living eggs and consequences of a stable restart](v1-handoff/README.md) and [prospective design for the test](v1-handoff-design.md)
 
 - [Six surveys, conditional forecasts and implications](v1-hindcast-report.md)

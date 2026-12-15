@@ -43,7 +43,7 @@ An alternative native egg stage retains maternal identifiers and reconciles nati
 
 ## Environmental coupling
 
-**T17–T22.** All 110 physics checks passed. The maximum compartment closure error in the lower oxygen-demand stress test was $7.4\times10^{-13}$ t. The reservoir window withheld and returned $4.41\times10^8$ m³, with zero volume error at reported precision. The intervention uses only information available to that step. The structural fraction $0.70\eta w/(1+0.25\eta)$ is 0.15474 at the defaults and at most 0.448 within the stated ranges. These coefficients constrain the comparison by construction.
+**T17–T22.** All 110 physics checks passed. The maximum compartment closure error in the lower oxygen-demand stress test was $7.4\times10^{-13}$ t. The reservoir window withheld and returned $4.41\times10^8$ m³, with zero volume error at reported precision. The intervention uses only information available to that step. The structural fraction $0.70\eta w/(1+0.25\eta)$ is 0.15474 at the defaults and at most 0.448 within the stated ranges. This is a basin-wide flux ratio when injection equals demand. The [spatial check](v1-oxygen/README.md) covers unequal demand and local plume weights. The original test leaves those cases open.
 
 T19 uses just six paired three-year runs to verify that oxygen and flow affect demography. The mean reference endpoint was 3,221.33. A2, A4 and A6 changed it by +149.17 ± 49.52, +271.17 ± 83.46 and +227.00 ± 110.33 MCSE. A6 minus A4 was −44.17 ± 136.37. These are implementation checks. They cannot rank policies. T18 and T21 guard the historical inputs and held-out targets. T20 checks schedule changes, depth shares, releases and tape generation.
 

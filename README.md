@@ -13,6 +13,7 @@ The [six-survey assessment](docs/evidence/v1-hindcast-report.md) separates a ris
 - The [evidence guide](docs/evidence/README.md) links the historical sources, independent reviews and [conceptual model](docs/evidence/conceptual-model.md).
 - The [verification report](docs/evidence/v0-verification-report.md) describes the annual and monthly individual-based models. The [synthetic study](docs/evidence/v1-synthetic-recovery-report.md) tests which explanations the available surveys can distinguish.
 - The [conditional hindcast protocol](docs/evidence/v1-conditional-protocol.md) separates survey prediction, tag evidence, sensitivity tests and the [external prediction lock](docs/evidence/ckmr-preregistration-lock.md).
+- [Individual replays](docs/evidence/v1-handoff/README.md) check how to continue a population history. The [oxygen analysis](docs/evidence/v1-oxygen/README.md) tests how monitored depths and stations affect the biological inputs.
 - The [study plan](docs/plan.md) describes later management, genetic and value-of-information work. General limitations encountered in [OpenPVA](https://github.com/BWBrook/OpenPVA) go in the [engine backlog](docs/openpva-v2.5-backlog.md).
 
 ## Reproduce the work
