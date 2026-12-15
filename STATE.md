@@ -1,8 +1,8 @@
 # Maugean skate PVA project state
 
-*15 December 2026 · Phase 3C.1b · pre-fit record*
+*15 December 2026 · Phase 3C.2 · forecast lock*
 
-The [conditional monitoring protocol](docs/evidence/v1-conditional-protocol.md) is ready to freeze. No empirical monitoring catch was fitted in this revision. The six published surveys were examined in developing the study, so the later block will be a retrospective check. The three external CKMR estimates remain unseen and their [input rows](data/historical-auxiliary-targets.csv) remain empty.
+The [pre-fit protocol](docs/evidence/v1-conditional-protocol.md) was fixed at [6ffd1ae](https://github.com/BWBrook/maugean-skate-pva/commit/6ffd1ae9d8f02f767a15b202fc7621f6f9b40a07). The [forecast record](docs/evidence/v1-forecast/README.md) uses three monitoring years and the dated tags. The 2023–25 surveys were physically absent from this fit. Assessment follows this commit. The six published surveys were examined in developing the study, so the later block will be a retrospective check. The three external CKMR estimates remain unseen and their [input rows](data/historical-auxiliary-targets.csv) remain empty.
 
 ## Current evidence
 
@@ -20,7 +20,7 @@ The [conditional monitoring protocol](docs/evidence/v1-conditional-protocol.md) 
 | 3A–3B.1 | Annual and monthly prototypes, accounting, common random numbers, oxygen compartments and historical data assembly complete |
 | 3C.1 | [First synthetic pilot and monthly scaffold](https://github.com/BWBrook/maugean-skate-pva/tree/b7c649e) complete |
 | 3C.1b | Revised likelihoods, recovery, power, reference calibration and methods review complete. Independent integrated forecast calibration in progress |
-| 3C.2 | Next, freeze a three-survey forecast, evaluate 2023–25 and lock full-history predictions before any [external comparison](docs/evidence/ckmr-preregistration-lock.md) |
+| 3C.2 | [Three-survey forecasts](docs/evidence/v1-forecast/) frozen. Next, evaluate 2023–25 and lock full-history predictions before any [external comparison](docs/evidence/ckmr-preregistration-lock.md) |
 | 3C.3 and 3D | Management comparisons, value of information and genetics deferred. Conditional monitoring weights cannot be used directly as intervention weights |
 
 See the [study plan](docs/plan.md) and [reproduction guide](docs/evidence/v1-reproduction.md). The study uses public data only. Original documents, bulk simulations and local working notes remain outside Git. No manuscript or policy brief is in preparation.
