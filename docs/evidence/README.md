@@ -2,6 +2,7 @@
 
 ## Monitoring assessment
 
+- [How the timing of oxygen exposure and the final census affect mature counts](v1-oxygen/sensitivity/timing/README.md)
 - [How habitat assumptions affect the apparent importance of oxygen measurements](v1-oxygen/sensitivity/README.md)
 - [Wild egg collections, depths and trawl effort, with a correction to the original literature summary](v1-oxygen/eggs.md)
 - [Monitoring station support, oxygen contrasts and compartment checks](v1-oxygen/README.md) and their [population consequences](v1-oxygen/population.md)

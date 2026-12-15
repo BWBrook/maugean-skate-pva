@@ -80,3 +80,9 @@ Claude Fable 5.2 checked a fourth text packet containing the detailed exposure r
 We now distinguish the largest response anywhere in each season from a local seasonal comparison, specify the units and relative magnitude of the gap and explain why the station substitution and one-season perturbation differ in scope. The trawl note covers variation within deep water and uncertainty beyond the discrepancy in counts. The two shallow field eggs were classified from yolks, without subsequent evidence of embryos.
 
 Two issues bear directly on interpreting the warm-season result. The model has no seasonal change in the juvenile dose curve, and perturbations late in the decade may have little or no time to affect the mature census. We adopted an [exploratory timing and egg-depth control](v1-oxygen/sensitivity/timing-design.md) to separate these effects. We continue to withhold advice on the allocation of sampling effort and on interventions.
+
+### Response to the exposure review
+
+The implementation team completed the [timing checks](v1-oxygen/sensitivity/timing/README.md) after the fourth review. The annual-mean control retained a smaller warm-season advantage in every juvenile setting. Exchanging half-years reversed all 270 contrasts. The measured pattern depends on when the exposures occur and the calendar of the population model. The juvenile curve has no seasonal physiology.
+
+The early years dominate the egg result. No egg survival change after December 2020 can affect the chosen mature endpoint. The leading season for eggs changes with the assumed depth of deposition. We therefore retain both seasons and the shallow-habitat question, and would test recent conditions against corresponding cohorts at ages they could have reached. The reviewer has not seen these subsequent calculations.

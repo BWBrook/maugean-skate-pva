@@ -17,7 +17,7 @@ Use a single worker on Windows. The studies use separate deterministic seeds per
 
 ## One-command public check
 
-The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and six design documents against the [checksum list](v1-record-sha256.csv). It then runs 16 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer and oxygen tests. No files are downloaded.
+The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and seven design documents against the [checksum list](v1-record-sha256.csv). It then runs 17 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer and oxygen tests. No files are downloaded.
 
 ```sh
 Rscript --vanilla scripts/check_public_evidence.R
@@ -25,9 +25,9 @@ Rscript --vanilla scripts/check_public_evidence.R
 
 - `--records` checks only the bytes in the listed files using base R 4.6.2. Preserve original line endings when checking out the repository.
 - `--git` also compares each digest with the blob at the listed commit. This option needs Git history. Use `--records --git` for a quick provenance check in a clone.
-- `--smoke` adds seven short runs, including the compiled rank calculation. These require a C compiler and write to ignored working directories. They exercise the pipeline without reproducing the large simulations.
+- `--smoke` adds eight short runs, including the compiled rank calculation. These require a C compiler and write to ignored working directories. They exercise the pipeline without reproducing the large simulations.
 
-The checksum list was created after the experiments. The table records point to the first deposit in the forecast, training or scoring commit. The six designs are the pre-fit V1 protocol, the amended plan for the independent replication, the individual replay, the station substitutions, the exposure perturbations and the exploratory depth-weight comparison. Hashes can establish agreement with those files. They cannot establish who had seen the data. The dated [comparison record](ckmr-preregistration-lock.md) describes exposure and chronology. Leave the design documents and forecasts intact when appending later work.
+The checksum list was created after the experiments. The table records point to the first deposit in the forecast, training or scoring commit. The seven designs are the pre-fit V1 protocol, the amended plan for the independent replication, the individual replay, the station substitutions, the exposure perturbations, the depth-weight comparison and the timing study. Hashes can establish agreement with those files. They cannot establish who had seen the data. The dated [comparison record](ckmr-preregistration-lock.md) describes exposure and chronology. Leave the design documents and forecasts intact when appending later work.
 
 ## Fast checks
 
@@ -221,4 +221,21 @@ The [evidence check](v1-oxygen/eggs.md) uses only the tracked CSVs. The second c
 ```sh
 Rscript --vanilla scripts/check_v1_egg_evidence.R
 uv run --script scripts/digitise_moreno_eggs.py
+```
+
+## Timing of the mature response
+
+The [timing study](v1-oxygen/sensitivity/timing/README.md) covers the juvenile calendar controls, allocation of newly laid eggs and contributions of each year. The first two commands use only the public tables and code. The third runs a 90-pair subset. The checker compares 20,376 endpoints against the two earlier studies and tests the contributions independently with a dated-cohort calculation.
+
+```sh
+Rscript --vanilla scripts/check_v1_timing.R
+Rscript --vanilla scripts/plot_v1_timing.R
+Rscript --vanilla scripts/run_v1_timing.R --quick --workers=2
+```
+
+The full computation uses the original and matched oxygen profiles and the public reference endpoints from the earlier experiments. The driver verifies serial repeats and writes to `outputs/v1_timing/`. The export option tests all 30,564 pairs, compares against the existing public tables and creates any missing tables. The reported full runs used 24 and 16 workers.
+
+```sh
+Rscript --vanilla scripts/run_v1_timing.R --workers=24
+Rscript --vanilla scripts/check_v1_timing.R --export
 ```

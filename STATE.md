@@ -1,6 +1,6 @@
 # Maugean skate PVA project state
 
-*15 December 2026 · Phase 3C.3 · Stage B frozen · checking the influence of census timing*
+*15 December 2026 · Phase 3C.3 complete · Stage B frozen · ready for scientific review*
 
 **Decision.** Retain the population and egg history. Keep management rankings and the external comparison on hold. The [monitoring assessment](docs/evidence/v1-hindcast-report.md) has limited predictive skill, and [oxygen exposure](docs/evidence/v1-oxygen/README.md) depends on which stations stand in for occupied habitat. Historical model weights cannot supply probabilities for management effects.
 
@@ -19,6 +19,7 @@ Which data can be made available in a form suitable for this public study? No re
 - **Population transfer.** The [individual replays](docs/evidence/v1-handoff/README.md) reconciled every monthly step in 3,072 runs. Both scale mappings were recovered for 1,080 archived states. A new stable population with the same total changes mature female numbers by over 10% in histories with 14.35% of the conditional weight. Preserve composition, including eggs. A replay of expectations cannot recover past demographic variance or family histories.
 - **Oxygen.** The [station experiment](docs/evidence/v1-oxygen/population.md) changes the oxygen inputs alone over 2014–23. Under a juvenile response the mature endpoint changed by −12.08 to +8.79% with six stations and the original depth layers. At the reference midpoint it fell by about 5% under either productivity setting. The original 44.8% offset bound has a specific demand denominator and spatial scale. It cannot decide a management comparison.
 - **Season and depth.** In [82,080 historical projections](docs/evidence/v1-oxygen/sensitivity/README.md), four hypotheses gave zero change in mature abundance. In the juvenile model the mid-layer response partly reflects an imposed 65% coefficient. In [3,510 additional projections](docs/evidence/v1-oxygen/sensitivity/depth-seasons.csv) the strongest response across zones remained in November–April when the depth weights were equal or reversed. The leading zone changed in 20 of 30 histories. Egg responses can change season and depth. The [source audit](docs/evidence/v1-oxygen/eggs.md) corrects the wild egg denominator. Two of the three field eggs initially classified as live were found shallower than 4 m, outside the two modelled layers.
+- **Census timing.** The [timing study](docs/evidence/v1-oxygen/sensitivity/timing/README.md) covered 30,564 paired comparisons. Holding oxygen constant within years left a small warm-season advantage for juveniles. Swapping half-years reversed the leading season in all 270 settings. Changing the depth allocation of new eggs switched the leading season in 52 of 66 egg-only settings. Changes to egg survival during 2021–23 could not affect the January 2024 mature count under the assumed maturation schedule.
 
 ## Evidence and safeguards
 
@@ -38,7 +39,7 @@ Which data can be made available in a form suitable for this public study? No re
 | 3C.1 | [First synthetic pilot and monthly scaffold](https://github.com/BWBrook/maugean-skate-pva/tree/b7c649e) complete |
 | 3C.1b | Revised likelihoods, recovery, power, reference calibration and methods review complete. Integrated forecast calibration and fixed controls complete |
 | 3C.2 | [Three-survey forecasts](docs/evidence/v1-forecast/) and [full-history predictions](docs/evidence/ckmr-freeze/) frozen. Results reviewed. No [external comparison](docs/evidence/ckmr-preregistration-lock.md) yet |
-| 3C.3 | [Survey input checks](docs/evidence/v1-survey-design.md) ready. [Individual replay](docs/evidence/v1-handoff/README.md), [station comparison](docs/evidence/v1-oxygen/population.md), [exposure and depth checks](docs/evidence/v1-oxygen/sensitivity/README.md) complete. [Timing and egg allocation](docs/evidence/v1-oxygen/sensitivity/timing-design.md) under review. V2–V3 comparisons deferred |
+| 3C.3 | [Survey input checks](docs/evidence/v1-survey-design.md) ready. [Individual replay](docs/evidence/v1-handoff/README.md), [station comparison](docs/evidence/v1-oxygen/population.md), [exposure and depth checks](docs/evidence/v1-oxygen/sensitivity/README.md), [timing and egg allocation](docs/evidence/v1-oxygen/sensitivity/timing/README.md) complete. V2–V3 comparisons deferred |
 | 3D | Value of information and genetics remain deferred |
 
 See the [study plan](docs/plan.md) and [reproduction guide](docs/evidence/v1-reproduction.md). The study uses public data only. Original documents, bulk simulations and local working notes remain outside Git. No manuscript or policy brief is in preparation.

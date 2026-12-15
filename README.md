@@ -13,19 +13,19 @@ The [six-survey assessment](docs/evidence/v1-hindcast-report.md) separates a ris
 - The [evidence guide](docs/evidence/README.md) links the historical sources, independent reviews and [conceptual model](docs/evidence/conceptual-model.md).
 - The [verification report](docs/evidence/v0-verification-report.md) describes the annual and monthly individual-based models. The [synthetic study](docs/evidence/v1-synthetic-recovery-report.md) tests which explanations the available surveys can distinguish.
 - The [conditional hindcast protocol](docs/evidence/v1-conditional-protocol.md) separates survey prediction, tag evidence, sensitivity tests and the [external prediction lock](docs/evidence/ckmr-preregistration-lock.md).
-- [Individual replays](docs/evidence/v1-handoff/README.md) check how to continue a population history. The [oxygen analysis](docs/evidence/v1-oxygen/README.md) tests how monitored depths and stations affect the biological inputs. The [exposure study](docs/evidence/v1-oxygen/sensitivity/README.md) tests those effects by life stage, zone and season.
+- [Individual replays](docs/evidence/v1-handoff/README.md) check how to continue a population history. The [oxygen analysis](docs/evidence/v1-oxygen/README.md) tests how monitored depths and stations affect the biological inputs. The [exposure study](docs/evidence/v1-oxygen/sensitivity/README.md) tests those effects by life stage, zone and season. The [timing analysis](docs/evidence/v1-oxygen/sensitivity/timing/README.md) shows which cohorts can influence a mature census.
 - The [egg habitat audit](docs/evidence/v1-oxygen/eggs.md) separates recovered cases, wild eggs and captive laying. The [survey design](docs/evidence/v1-survey-design.md) describes the minimum information needed to account for changes in capture conditions.
 - The [study plan](docs/plan.md) describes later management, genetic and value-of-information work. General limitations encountered in [OpenPVA](https://github.com/BWBrook/OpenPVA) go in the [engine backlog](docs/openpva-v2.5-backlog.md).
 
 ## Reproduce the work
 
-Use [OpenPVA v2.4.0 at the pinned commit](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2) and R 4.6.2 for the recorded runs. The [execution guide](docs/evidence/v1-reproduction.md) covers an isolated installation, quick checks, large experiments and the order of the forecast and scoring steps. With the pinned R library active, one offline command checks the historical records and runs 16 analytical tests using only the tracked files.
+Use [OpenPVA v2.4.0 at the pinned commit](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2) and R 4.6.2 for the recorded runs. The [execution guide](docs/evidence/v1-reproduction.md) covers an isolated installation, quick checks, large experiments and the order of the forecast and scoring steps. With the pinned R library active, one offline command checks the historical records and runs 17 analytical tests using only the tracked files.
 
 ```sh
 Rscript --vanilla scripts/check_public_evidence.R
 ```
 
-Use `--records --git` to compare the 34 recorded files with their original commits in a full checkout, or `--smoke` to add seven small end-to-end runs. The latter requires a C compiler.
+Use `--records --git` to compare the 35 recorded files with their original commits in a full checkout, or `--smoke` to add eight small end-to-end runs. The latter requires a C compiler.
 
 The [data dictionary](data/README.md) explains the derived inputs and public source checksums. Model code is in [R/](R/) and drivers in [scripts/](scripts/). Third-party documents, raw workbooks, local material and regenerable bulk outputs stay outside Git.
 

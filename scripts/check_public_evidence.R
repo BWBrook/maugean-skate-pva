@@ -5,7 +5,7 @@ args <- commandArgs(trailingOnly=TRUE)
 stopifnot(all(args %in% c("--records","--git","--smoke")),
           !all(c("--records","--smoke") %in% args))
 records <- read.csv("docs/evidence/v1-record-sha256.csv")
-stopifnot(nrow(records)==34L,!anyDuplicated(records$path),
+stopifnot(nrow(records)==35L,!anyDuplicated(records$path),
           sum(endsWith(records$path,".csv"))==28L,
           all(grepl("^docs/evidence/[a-zA-Z0-9_./-]+$",records$path)),
           !any(grepl("..",records$path,fixed=TRUE)),
@@ -15,7 +15,7 @@ files <- records$path
 bad <- which(!file.exists(files) | file.size(files)!=records$bytes |
              unname(tools::sha256sum(files))!=records$sha256)
 if (length(bad)) stop("Missing or changed study record: ",paste(files[bad],collapse=", "))
-cat("Verified 28 numerical tables and six design documents against the recorded checksums.\n")
+cat("Verified 28 numerical tables and seven design documents against the recorded checksums.\n")
 
 check_git <- function() {
   file <- tempfile()
@@ -27,7 +27,7 @@ check_git <- function() {
     if (tools::sha256sum(file)!=records$sha256[i])
       stop("Mismatch with the original Git object for ",spec)
   }
-  cat("All 34 records also match the cited Git objects.\n")
+  cat("All 35 records also match the cited Git objects.\n")
 }
 if ("--git" %in% args) check_git()
 if ("--records" %in% args) quit(save="no")
@@ -50,12 +50,13 @@ checks <- c("check_v1","check_v1_protocol","check_v1_cohorts","check_v1_archive"
             "check_v1_external","check_v1_review","check_v1_deployments",
             "summarise_v1_rank_check","summarise_v1_handoff","check_v1_handoff",
             "check_v1_oxygen","summarise_v1_oxygen_population",
-            "check_v1_physical_scope","check_v1_exposure","check_v1_egg_evidence")
+            "check_v1_physical_scope","check_v1_exposure","check_v1_egg_evidence",
+            "check_v1_timing")
 for (name in checks) run(name)
 run("run_v1_depth_weights","--check")
 if ("--smoke" %in% args) {
   for (name in c("run_v1_rank_check","run_v1_handoff","run_v1_restart",
                  "run_v1_oxygen_population","run_v1_zone_diagnostic",
-                 "run_v1_exposure","run_v1_depth_weights")) run(name,"--quick")
+                 "run_v1_exposure","run_v1_depth_weights","run_v1_timing")) run(name,"--quick")
 }
 cat("Public evidence checks complete. See docs/evidence/v1-reproduction.md for the full studies.\n")
