@@ -18,6 +18,8 @@ The [sealed forecasts](../v1-forecast/README.md) used the 2014, 2021 and 2022 su
 
 All seven hypotheses fail the [reference test](gof/tests.csv) at 0.05. H0 and HM have one common test because the primary observations cannot distinguish them under equal effort. HA and HX pass with the January–July event window or greater dispersion. Only HQ passes in the reference survey-only sensitivity. None of these tests judges the integrated mixture. The [Stage B archive](../ckmr-freeze/README.md) preserves all predictions and the failure flags.
 
+The [technical assessment](../v1-hindcast-report.md) adds the [independent results review](../phase3c-review.md#independent-review-of-the-empirical-results) and [post-lock diagnostics](../v1-diagnostics/README.md). The original tables below are unchanged.
+
 ## File guide
 
 | Files | Contents |

@@ -78,3 +78,45 @@ Use `Rscript --vanilla scripts/check_v1_archive.R --forecast` to validate the pu
 The optional [bulk check](../../scripts/check_v1_masses.R) reindexes all 616,410 rows, sums probabilities by demographic state, checks the 16 biological score decompositions and recomputes the three likelihood terms directly for 99 grid rows. The largest absolute log-mass discrepancy was 3.87 × 10⁻¹³. The [compact check](../../scripts/check_v1_archive.R) also verifies that the prior target distributions before and after scoring agree.
 
 The root RDS files retain intermediate objects and paired draws. The archive digest applies to the specified R build and serialisation. For replication on other platforms compare probabilities and quantiles numerically, allowing for floating point precision. Underlying table semantics and method changes matter more than file bytes. The [scoring contract](ckmr-preregistration-lock.md) is independent of these commands. No stage imports external close-kin estimates.
+
+## Review checks with only the public tables
+
+These three commands require only base and recommended R packages. They do not alter the published tables.
+
+```sh
+Rscript --vanilla scripts/check_v1_review.R
+Rscript --vanilla scripts/check_v1_deployments.R
+Rscript --vanilla scripts/summarise_v1_rank_check.R
+```
+
+The first independently checks the decompositions, endpoint evidence, scores, composition bounds and post-lock sensitivities. The second exercises synthetic deployment fixtures and the reported margins. The third checks every replicated rank and its interval flag. `Rscript --vanilla scripts/plot_v1_hindcast.R` redraws the three [technical assessment](v1-hindcast-report.md) figures from small tables on a system with Cairo graphics.
+
+## Reproducing the post-lock sensitivity studies
+
+The [study plan](v1-review-experiments.md) describes these additions. Run after the six-survey fit. Length and filter diagnostics require the compatible `score.rds`. Only the graded and common-event fits require a new full integration. The filtered analysis recalculates size probabilities for each row while keeping count and tag terms fixed.
+
+```sh
+Rscript --vanilla scripts/run_v1_review.R --workers=12
+Rscript --vanilla scripts/summarise_v1_review.R --graded-only
+Rscript --vanilla scripts/run_v1_review.R --event --workers=12
+Rscript --vanilla scripts/summarise_v1_review.R
+Rscript --vanilla scripts/check_v1_lengths.R --workers=4
+Rscript --vanilla scripts/diagnose_v1_results.R
+Rscript --vanilla scripts/check_v1_filtered.R --workers=5
+```
+
+The first summary checks the predetermined refinement criterion. It writes to `outputs/v1_review_preview/`. This study did not trigger the 33-level extension. The second summary and the diagnostic script write the derived [review tables](v1-diagnostics/README.md). The length step must precede the diagnostic step to regenerate both sets of size expectations. Compare the two CSVs under `outputs/v1_filtered/` with the files of the same names under `docs/evidence/v1-diagnostics/`. The option `--allocations` exercises the pooled arithmetic alone. The pooled size totals were never supplied to the forecast run.
+
+## Independent simulation replication
+
+The optional batched calculation needs the C compiler and headers for `R CMD SHLIB`. The build is confined to a temporary directory. The original R fits require no such extension. A quick synthetic check uses three histories and a reduced design. The full jobs use the [fixed 1,000 seeds](v1-review-experiments.md#independent-calibration-replication-specified-after-the-first-800-histories), with two time partitions for every history. Limit worker count to available physical memory. The 25-worker command targets a research server.
+
+```sh
+Rscript --vanilla scripts/run_v1_rank_check.R --quick
+Rscript --vanilla scripts/run_v1_rank_check.R --replay
+Rscript --vanilla scripts/run_v1_rank_check.R --workers=25
+Rscript --vanilla scripts/summarise_v1_rank_check.R --export
+Rscript --vanilla scripts/check_v1_rank_rows.R --workers=12
+```
+
+The replay uses four rows of the earlier synthetic experiment. The summary with `--export` checks the raw results against the compact files and refuses to overwrite differences. Without that option it uses only the Git files. The last command reads the compact replication and reconstructs the same five extreme histories through the original R code. Inspect `outputs/rank_direct/check.csv` against [the reference errors](v1-audit/rank-direct.csv). Floating point differences can vary by platform. The tolerance is $10^{-8}$. These jobs read no empirical survey responses or external outcomes.

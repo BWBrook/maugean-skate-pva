@@ -4,6 +4,10 @@ This project uses public evidence to study *Zearaja maugeana* in Macquarie Harbo
 
 **Research in progress.** The [project state](STATE.md) records completed tests and outstanding decisions. The analyses here are conditional research results. They have not been peer-reviewed or adopted as a management assessment.
 
+## What the monitoring analysis found
+
+The [six-survey assessment](docs/evidence/v1-hindcast-report.md) separates a rise across shared seasons in 2023 from a later shift towards spring. A constant rate with variable annual counts predicted the next three counts better than any of the biological hypotheses. The estimated probability of adult decline depends strongly on assumed productivity. The [external predictions](docs/evidence/ckmr-freeze/README.md) are frozen. Management comparisons remain open.
+
 ## Start here
 
 - The [evidence guide](docs/evidence/README.md) links the historical sources, independent reviews and [conceptual model](docs/evidence/conceptual-model.md).

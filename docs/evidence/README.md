@@ -1,5 +1,11 @@
 # Evidence and analysis guide
 
+## Monitoring assessment
+
+- [Six surveys, conditional forecasts and implications](v1-hindcast-report.md)
+- [Forecasts before scoring](v1-forecast/README.md), [scores and refitted tests](v1-hindcast/README.md) and [Stage B forecasts](ckmr-freeze/README.md)
+- [Post-lock experiments](v1-review-experiments.md), [diagnostic tables](v1-diagnostics/README.md) and [next survey analysis](v1-survey-design.md)
+
 ## Sources and scope
 
 - [Archive catalogue](archive-catalogue.csv) and [literature synthesis](literature-2023-2026.md) cover the early evidence and reconstruction of the Grant analysis. The underlying third-party documents are excluded from Git.
@@ -8,7 +14,7 @@
 
 ## Checks and independent review
 
-- [Phase 2 design review](phase2-cross-lab-review.md) and [V1 methods review](phase3c-review.md)
+- [Phase 2 design review](phase2-cross-lab-review.md) and [V1 methods and results reviews](phase3c-review.md)
 - [Integration and accounting checks](v0-verification-report.md)
 - [Synthetic recovery, sensitivity, coverage and power](v1-synthetic-recovery-report.md) and [compact tables](v1-audit/)
 - [CKMR target definitions and lock](ckmr-preregistration-lock.md)

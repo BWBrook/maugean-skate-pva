@@ -1,4 +1,6 @@
-# Independent V1 methods review
+# Independent V1 reviews
+
+## Methods review
 
 *15 December 2026 · before fitting the annual monitoring catches*
 
@@ -28,3 +30,26 @@ Proceed with a conditional, retrospective forecast check and a descriptive full-
 A net exit probability of 0.41 in the revised synthetic design accounts approximately for competing mortality. The earlier experiment with 0.28 remains reproducible. Neither geometric departure model captures all early exits. Evaluate observed exits under both extreme fates. Vary the assumed background survival of tagged animals and the size at which an excess hazard applies. Test gillnet overlap, conversion error and central-half parameter support. Keep the pulse out of the primary comparison even though the tag confounding was removed.
 
 The protocol preserves disagreement with the data as a possible outcome. In particular, limited power against early-life effects, the unobserved 2015–20 interval, partial sampling of small animals and unknown deployment locations remain scientific limitations.
+
+## Independent review of the empirical results
+
+*15 December 2026 · after [Stage B](ckmr-preregistration-lock.md#5-stage-b-recorded-before-external-comparison)*
+
+Claude Fable 5.2 reviewed a second text packet containing the locked results, selected code, tables, methods and interim synthetic findings. It did not run the analysis or inspect the later experiments. It reported no use or recollection of external close-kin results. It could check arithmetic and reasoning from the supplied material, with no independent verification of the execution environment, chronology or analyst exposure. The [technical assessment](v1-hindcast-report.md) and the following dispositions are the implementation team's work.
+
+The review found the records useful as conditional forecasts and challenged the case for a population-wide mortality event, a particular abundance scale and a signed trend. It recommended retaining all failures, quantifying what the hypotheses assume, checking precision against wider model choices and recovering deployment-level records.
+
+| Question from the review | Disposition |
+|---|---|
+| Is the decline probability largely just the weight on benign replacement? | Yes, exactly so for HA. The [decomposition](v1-diagnostics/background.csv) gives 76.3 of 82.4 percentage points from that branch in the mixture. An [annotation](ckmr-freeze/README.md#interpretation-after-independent-review) accompanies the original table. |
+| Would filling the productivity gap change the probability by more than ten points? | The [graded grid](v1-diagnostics/graded.csv) lowered it by 13.7 points over 17 equal masses. Evidence for the lower endpoint fell from 7.93 to 3.23 to one after the later observations. |
+| Does including a common mortality term bring every weight within a factor of two of its prior? | Yes. [Five distinguishable families](v1-diagnostics/common-event.csv) had weights between 0.148 and 0.243, each starting at 0.20. [Separate transfer checks](v1-diagnostics/event-transfer.csv) found little support for the shared event over independent excesses. One year of tag data cannot establish a persistent background rate or rule out a tag effect. |
+| Does timing drive the event comparison? | Yes. The joint weight on HA and HX was 0.804 under year-round excess and 0.975 across the three windows. The January windows were informed by death dates. They were specified before fitting annual catches. The test with year-round excess rejects both fixed-law fits. |
+| Are the dispersions constrained by the endpoints? | The [extension](v1-diagnostics/README.md#additional-fits) receives meaningful weight at both new levels. Varying the count and mark laws changes rejection and predictive scores. Keep the original scores and distinguish the tag discrepancy in non-event families from the smaller combined discrepancies in HA and HX. |
+| Is the conversion sensitivity inactive? | The [cell and timing audit](v1-diagnostics/oxygen-conversion.csv) finds 68 altered mid-depth and deep cells. Hatching changes immediately, too late to affect mature numbers in the last November census. HQ responds through survey availability. |
+| Is the external prediction overprecise? | The reported survival interval is conditional on longevity. Add the separate 0.591–0.676 range of HA and HX medians, the anchor's share of log-scale variance and the tiny trend mass just above one. Keep the definitions, uncertainty rules and all matched predictions. |
+| Could the added calibration controls hide an interim decision? | Publish the [interim results](v1-audit/calibration-interim.csv), controls and the original 600 cases separately. Record the exact size, seed range and tie handling for a [second experiment](v1-review-experiments.md#independent-calibration-replication-specified-after-the-first-800-histories) before running it. Neither study changes a forecast. |
+
+Two details needed correction in our interpretation of the review. First, HQ can generate an expected sixfold annual catch-rate increase. The [central expectation range](v1-audit/diagnostic-ranges.csv) reaches 1.95 for HX and 179.67 for HQ. Even HQ struggles with the *change in the seasonal ratio*. Second, the log probability of a joint count, size and site observation cannot be compared directly with that of count and size alone. The site likelihood adds a response. The unknown effort distribution limits interpretation of the repeated WHA discrepancy.
+
+We adopted the recommendation to examine the original deployments. The [next design](v1-survey-design.md) tests common support and informative sampling before any interpretation. We have not adopted a proposed fixed log-score advantage on the single known three-year block as a decision rule. Predictive skill should be assessed across multiple defensible units with uncertainty and realistic simple comparators. Matched external outcomes may test some demographic quantities but will not identify responses to a particular management action. The [pre-reveal record](ckmr-preregistration-lock.md#5-stage-b-recorded-before-external-comparison) identifies the primary comparisons, exposure disclosures and public deposit times.

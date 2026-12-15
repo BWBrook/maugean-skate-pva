@@ -86,3 +86,24 @@ After examining the first three batches, we added two separately seeded controls
 Catch, small fish and WHA give mean coverage of 95% predictive intervals across three later surveys. The unit for Monte Carlo error is the simulated history. Small fish and WHA use conditional sample sizes. Growth and survival use the percentile of the true value in the **training** posterior, randomising within any point mass. The table shows how often that percentile falls between 5% and 95%. It is different from counting which truths fall in an inclusive 90% interval. For the 200 prior draws the mean ranks were 0.501 and 0.493, with central fractions 0.865 ± 0.024 and 0.845 ± 0.026 MCSE. The lower than expected survival fraction warrants replication. Under fixed H0, mean survival rank was 0.889 even with no misspecification. H0 places truth at the upper edge of the candidate space.
 
 The generating response family received the highest weight in 48.5% ± 3.5 points MCSE of prior histories, combining H0 with HM. Under replacement H0, an early-life mechanism led in 79% ± 4.1 points MCSE. Forecasts can cover most observations while the process remains uncertain. The table describes repeated designs under the simulator. It is not a test of the observed population.
+
+## 6. Independent replication of the prior ranks
+
+**The low survival fraction in the first 200 prior histories did not recur.** We [specified the replication](https://github.com/BWBrook/maugean-skate-pva/commit/c0581ba0c475540e1311066ef531f86b6c1cc297) before generating exactly 1,000 new histories. In each history we recovered the endpoint growth rate and risk-weighted survival using the first three and then all six surveys, with the same tag data. Each fit integrated the original 616,410 rows. No data from the first 200 enter these summaries.
+
+| Target | Surveys | Mean randomised rank ± MCSE | Rank in central 90% ± MCSE | Truth inside inclusive 90% interval |
+|---|---:|---:|---:|---:|
+| Annual growth from endpoints | 3 | 0.522 ± 0.009 | 91.0% ± 0.9 pp | 94.5% |
+| Annual growth from endpoints | 6 | 0.512 ± 0.009 | 91.0% ± 0.9 pp | 95.0% |
+| Mature survival | 3 | 0.513 ± 0.009 | 90.2% ± 0.9 pp | 94.6% |
+| Mature survival | 6 | 0.501 ± 0.009 | 90.0% ± 0.9 pp | 94.1% |
+
+[Individual histories](v1-audit/rank-replication.csv) · [Summaries](v1-audit/rank-summary.csv) · [Paired changes](v1-audit/rank-paired.csv) · [Decile counts](v1-audit/rank-histogram.csv)
+
+Let $L$ be fitted mass strictly below the true demographic value, $M$ mass tied with it to within $10^{-10}$ and $U$ a separate uniform variate. The rank is $L+UM$. Inclusive intervals cover all of a tied mass at either included endpoint, explaining their higher coverage. As a further diagnostic, integrating over $U$ instead of drawing it gives central fractions of 90.1%, 90.4%, 90.2% and 90.0% in table order. The paired full-minus-training change in the randomised central fraction was 0.0 ± 1.0 percentage points for growth and −0.2 ± 1.0 points for survival.
+
+There is a residual imbalance in the **training growth ranks**. The mean is 2.4 Monte Carlo SEs above 0.5, with 77–120 cases per decile. The Pearson discrepancy from equal decile counts is 20.36 on nine degrees of freedom (nominal $p=0.016$), versus 10.98 in the six-survey fit. This is an exploratory diagnostic among correlated checks. The mean growth rate generated was 1.00215 versus a design mean of 1.00172. The numerical replay below found no arithmetic explanation for the rank imbalance. We retained the fixed sample size and the original prior.
+
+The [replication](../../scripts/run_v1_rank_check.R) samples counts as Poisson with gamma variation, simulates daily deaths and exits and uses a [separate count calculation](../../scripts/v1_rank_counts.c). Direct comparison to the R count routine differed by at most $9.75\times10^{-12}$ in log mass on the test vectors. One complete history was checked across all structural rows for both time partitions. Four [earlier synthetic histories](v1-audit/rank-replay.csv) reproduced their original training ranks to $5.0\times10^{-15}$. After inspecting the new ranks we [replayed](../../scripts/check_v1_rank_rows.R) the minima and maxima of growth ranks and their changes using the production R integrals. Five distinct histories gave [20 comparisons](v1-audit/rank-direct.csv) across both targets and partitions. The greatest absolute error in rank, mass below truth or mass at truth was below $6\times10^{-14}$.
+
+This replication tests inference under the design prior. The [observed survey discrepancies](v1-hindcast-report.md) remain even if calibration under that prior is satisfactory.
