@@ -106,18 +106,37 @@ stopifnot(all(m$estimate[m$case=="positive_control"]==1),
           identical(m$estimate[m$hyp=="H0"],m$estimate[m$hyp=="HM"]))
 save_table(m,"power")
 if (!"--core" %in% args) {
-  x <- read_parts("v1_calibration","batch")
-  c <- take("v1_calibration","calibration")
-  stopifnot(nrow(x)==600L,!anyDuplicated(x$seed),nrow(c)==60L,
-            all(c$n==ifelse(c$case=="prior",200,100)))
-  for (key in c("count","small","wha")) {
-    b <- subset(c,metric==key)
-    u <- tapply(x[[key]],x$case,mean)
-    stopifnot(max(abs(b$estimate-u[b$case]))<1e-10)
+  primary <- read_parts("v1_calibration","batch")
+  controls <- do.call(rbind,lapply(1:5,function(i) take("v1_controls",sprintf("batch%02d",i))))
+  stopifnot(nrow(primary)==600L,nrow(controls)==200L,!anyDuplicated(c(primary$seed,controls$seed)),
+            all(table(primary$case)==ifelse(names(table(primary$case))=="prior",200L,100L)),
+            setequal(controls$case,c("H0","HA")),all(table(controls$case)==100L))
+  summarise <- function(d) {
+    result <- lapply(split(d,d$case),function(u) {
+      mass_inside <- function(v) as.numeric(v>=.05 & v<=.95)
+      values <- cbind(count=u$count,small=u$small,wha=u$wha,
+                      lambda=mass_inside(u$rank_lambda),survival=mass_inside(u$rank_survival),
+                      lambda_rank=u$rank_lambda,survival_rank=u$rank_survival,
+                      correct=u$truth==u$top,correct_mass=u$true_mass,top_mass=u$max_mass,
+                      early_mass=u$early_mass,early_top=u$top %in% c("HE","HJ"))
+      stopifnot(all(values>=0 & values<=1+1e-10))
+      data.frame(case=u$case[1],metric=colnames(values),estimate=colMeans(values),
+                 mcse=apply(values,2,sd)/sqrt(nrow(values)),n=nrow(values),row.names=NULL)
+    })
+    do.call(rbind,result)
   }
-  save_table(c,"integrated-calibration")
-  controls <- take("v1_controls","calibration")
-  stopifnot(nrow(controls)==24L,all(controls$n==100L),setequal(controls$case,c("H0","HA")))
-  save_table(controls,"control-calibration")
+  for (key in c("calibration","controls")) {
+    tab <- take(paste0("v1_",key),"calibration")
+    check <- summarise(if (key=="calibration") primary else controls)
+    id <- function(z) paste(z$case,z$metric)
+    stopifnot(setequal(id(tab),id(check)),!anyDuplicated(id(tab)))
+    matches(tab,check[match(id(tab),id(check)),])
+    save_table(tab,if (key=="calibration") "integrated-calibration" else "control-calibration")
+  }
+  # Keep the interim look that motivated the two additional fixed controls.
+  interim <- summarise(primary[seq_len(180),])
+  save_table(interim,"calibration-interim")
+  # Retain per-dataset results so ranks can be inspected beyond central bands.
+  save_table(rbind(primary,controls),"calibration-replicates")
 }
 cat("Audit tables reconcile with independent replicates, scores and calibration batches\n")

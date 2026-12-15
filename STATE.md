@@ -4,13 +4,13 @@
 
 The [pre-fit protocol](docs/evidence/v1-conditional-protocol.md) was fixed at [6ffd1ae](https://github.com/BWBrook/maugean-skate-pva/commit/6ffd1ae9d8f02f767a15b202fc7621f6f9b40a07). The [forecast record](docs/evidence/v1-forecast/README.md) uses three monitoring years and the dated tags. The 2023–25 surveys were physically absent from this fit. The [monitoring assessment](docs/evidence/v1-hindcast/README.md) scores the later block retrospectively. The [Stage B archive](docs/evidence/ckmr-freeze/README.md) preserves predictions under all seven hypotheses and the mixture. The three external CKMR estimates remain unseen and their [input rows](data/historical-auxiliary-targets.csv) remain empty.
 
-**Decision.** The constant-rate comparator assigned the greatest probability to the three observed counts. All seven hypotheses failed the predeclared fixed reference check. Two pass under a longer event window or more survey variation. The alternative meanings of the 2014 population scale give non-overlapping 90% intervals for mean mature abundance. Hold management ranking and external unblinding for scientific review.
+**Decision.** The constant-rate comparator assigned the greatest probability to the three observed counts. All seven hypotheses failed the predeclared fixed reference check. Two pass under a longer event window or more survey variation. The alternative meanings of the 2014 population scale give non-overlapping 90% intervals for mean mature abundance. The [Stage B commit](https://github.com/BWBrook/maugean-skate-pva/commit/6f9650c7b275de571ca5b9147d2f8cae9c8bd715) precedes the independent results review and [additional experiments](docs/evidence/v1-review-experiments.md). Hold management ranking and external unblinding.
 
 ## Current evidence
 
 - The [verification report](docs/evidence/v0-verification-report.md) records 28 passing integration checks with OpenPVA v2.4.0 at [4ae7f58](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2). The separate [protocol tests](scripts/check_v1_protocol.R) check exhaustive and accelerated fits, timing, leakage, score increments and worker parity.
 - The [data audit](docs/evidence/v1-historical-data.md) reconciles published size and site denominators, six logger series and dated outcomes for 25 tagged skates. The [source manifest](data/source-manifest.csv) pins nine public inputs.
-- The [synthetic study](docs/evidence/v1-synthetic-recovery-report.md) shows confounding among productivity, selectivity and early mortality. With equal site effort H0 and HM have the same primary likelihood. Fable's [methods review](docs/evidence/phase3c-review.md) supports a descriptive check subject to safeguards. A separate 600-dataset calibration of the final integrated forecast and 200 supplemental fixed-parameter controls are running.
+- The [synthetic study](docs/evidence/v1-synthetic-recovery-report.md) shows confounding among productivity, selectivity and early mortality. With equal site effort H0 and HM have the same primary likelihood. Fable's [methods review](docs/evidence/phase3c-review.md) supports a descriptive check subject to safeguards. The separate 600-dataset calibration and 200 fixed-parameter controls are complete. A follow-up check of growth and survival ranks will use 1,000 fresh simulated histories.
 - OpenAI Codex now leads implementation. Gemini 4 Neon led through 3C.1. Barry retains scientific oversight. Independent advisers are available for results review. The [engine backlog](docs/openpva-v2.5-backlog.md) remains separate.
 
 ## Sequence
@@ -21,7 +21,7 @@ The [pre-fit protocol](docs/evidence/v1-conditional-protocol.md) was fixed at [6
 | 2 | [Independent design reviews](docs/evidence/phase2-cross-lab-review.md) and [simulation blueprint](docs/evidence/conceptual-model.md) complete |
 | 3A–3B.1 | Annual and monthly prototypes, accounting, common random numbers, oxygen compartments and historical data assembly complete |
 | 3C.1 | [First synthetic pilot and monthly scaffold](https://github.com/BWBrook/maugean-skate-pva/tree/b7c649e) complete |
-| 3C.1b | Revised likelihoods, recovery, power, reference calibration and methods review complete. Independent integrated forecast calibration in progress |
+| 3C.1b | Revised likelihoods, recovery, power, reference calibration and methods review complete. Integrated forecast calibration and fixed controls complete |
 | 3C.2 | [Three-survey forecasts](docs/evidence/v1-forecast/) and [full-history predictions](docs/evidence/ckmr-freeze/) frozen. Review before any [external comparison](docs/evidence/ckmr-preregistration-lock.md) |
 | 3C.3 and 3D | Management comparisons, value of information and genetics deferred. Conditional monitoring weights cannot be used directly as intervention weights |
 

@@ -69,6 +69,20 @@ These [expectation ranges](v1-audit/diagnostic-ranges.csv) contain no sampling v
 
 ## 5. Integrated forecast check
 
-The [final calibration script](../../scripts/run_v1_calibration.R) uses a separate seed range. It draws 200 histories from the full protocol's design prior, plus 100 each under replacement, an off-grid steep retention curve, a step in site effort and within-age length scatter. Each training fit integrates the common calendar, event timing, rate, soak and dispersion grids. Its predictive intervals use 4,096 trajectories across the later three surveys. Randomised ranks allow ties on discrete trend and survival support. The forecast design and diagnostics are fixed while this independently seeded check runs.
+The [final calibration script](../../scripts/run_v1_calibration.R) uses a separate seed range. It draws 200 histories from the full protocol's design prior, plus 100 each under replacement, an off-grid steep retention curve, a step in site effort and within-age length scatter. Each training fit integrates the common calendar, event timing, rate, soak and dispersion grids. Its predictive intervals use 4,096 trajectories across the later three surveys. Randomised ranks allow ties on discrete trend and survival support. The [calibration results](v1-audit/integrated-calibration.csv) and [individual replicates](v1-audit/calibration-replicates.csv) retain the original design.
 
-After examining the first three batches, we added two separately seeded controls of 100 fixed H0 and 100 fixed HA histories. The purpose is to distinguish concentration of randomised ranks at a fixed truth near a boundary from a failure of calibration averaged over the prior. Uniform ranks are expected under the generating prior, not for each fixed parameter value. The original 600 cases and primary protocol are unchanged.
+After examining the first three batches, we added two separately seeded controls of 100 fixed H0 and 100 fixed HA histories. The purpose is to distinguish concentration of randomised ranks at a fixed truth near a boundary from a failure of calibration averaged over the prior. Uniform ranks are expected under the generating prior, not for each fixed parameter value. The original 600 cases and primary protocol are unchanged. At the [interim look](v1-audit/calibration-interim.csv), the mean survival rank was 0.517 in 57 draws from the prior but 0.874–0.909 in three fixed settings with steep retention, length scatter or a site-effort step. The [supplementary controls](v1-audit/control-calibration.csv) test the same rank behaviour under fixed settings inside the model.
+
+| Generator | Histories | Catch | Small | WHA | Growth rank in band | Survival rank in band | HE or HJ top |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Joint prior | 200 | 95.5% | 98.5% | 96.5% | 86.5% | 84.5% | 37.5% |
+| Replacement H0 | 100 | 98.3% | 99.0% | 99.0% | 100% | 100% | 79% |
+| Steeper retention | 100 | 97.0% | 99.3% | 100% | 61% | 59% | 39% |
+| Step in site effort | 100 | 98.7% | 98.0% | 89.7% | 60% | 57% | 41% |
+| Length scatter | 100 | 98.7% | 97.0% | 98.3% | 70% | 70% | 46% |
+| Fixed H0 control | 100 | 97.7% | 98.3% | 99.3% | 72% | 67% | 41% |
+| Fixed HA control | 100 | 97.7% | 98.7% | 99.3% | 76% | 89% | 1% |
+
+Catch, small fish and WHA give mean coverage of 95% predictive intervals across three later surveys. The unit for Monte Carlo error is the simulated history. Small fish and WHA use conditional sample sizes. Growth and survival use the percentile of the true value in the **training** posterior, randomising within any point mass. The table shows how often that percentile falls between 5% and 95%. It is different from counting which truths fall in an inclusive 90% interval. For the 200 prior draws the mean ranks were 0.501 and 0.493, with central fractions 0.865 ± 0.024 and 0.845 ± 0.026 MCSE. The lower than expected survival fraction warrants replication. Under fixed H0, mean survival rank was 0.889 even with no misspecification. H0 places truth at the upper edge of the candidate space.
+
+The generating response family received the highest weight in 48.5% ± 3.5 points MCSE of prior histories, combining H0 with HM. Under replacement H0, an early-life mechanism led in 79% ± 4.1 points MCSE. Forecasts can cover most observations while the process remains uncertain. The table describes repeated designs under the simulator. It is not a test of the observed population.
