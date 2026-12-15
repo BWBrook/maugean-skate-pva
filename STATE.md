@@ -1,6 +1,6 @@
 # Maugean skate PVA project state
 
-*15 December 2026 · Phase 3C.2 complete · Stage B locked · readiness for Phase 3C.3*
+*15 December 2026 · Phase 3C.2 complete · Stage B locked · Phase 3C.3 under way*
 
 The [pre-fit protocol](docs/evidence/v1-conditional-protocol.md) was fixed at [6ffd1ae](https://github.com/BWBrook/maugean-skate-pva/commit/6ffd1ae9d8f02f767a15b202fc7621f6f9b40a07). The [forecast record](docs/evidence/v1-forecast/README.md) uses three monitoring years and the dated tags. The 2023–25 survey responses were physically absent from this fit. The [monitoring assessment](docs/evidence/v1-hindcast/README.md) scores the later block retrospectively. The [Stage B archive](docs/evidence/ckmr-freeze/README.md) preserves predictions under all seven hypotheses and the mixture. The three external CKMR estimates remain unseen and their [input rows](data/historical-auxiliary-targets.csv) remain empty.
 
@@ -23,7 +23,7 @@ The [pre-fit protocol](docs/evidence/v1-conditional-protocol.md) was fixed at [6
 | 3C.1 | [First synthetic pilot and monthly scaffold](https://github.com/BWBrook/maugean-skate-pva/tree/b7c649e) complete |
 | 3C.1b | Revised likelihoods, recovery, power, reference calibration and methods review complete. Integrated forecast calibration and fixed controls complete |
 | 3C.2 | [Three-survey forecasts](docs/evidence/v1-forecast/) and [full-history predictions](docs/evidence/ckmr-freeze/) frozen. Results reviewed. No [external comparison](docs/evidence/ckmr-preregistration-lock.md) yet |
-| 3C.3 | [Survey support and input checks](docs/evidence/v1-survey-design.md) specified. Check transfer from the historical monthly process to the individual model before intervention analysis. Do not use monitoring weights directly as intervention weights |
+| 3C.3 | [Survey support and input checks](docs/evidence/v1-survey-design.md) specified. [Individual replay design](docs/evidence/v1-handoff-design.md) recorded before simulations. Do not use monitoring weights directly as intervention weights |
 | 3D | Value of information and genetics remain deferred |
 
 See the [study plan](docs/plan.md) and [reproduction guide](docs/evidence/v1-reproduction.md). The study uses public data only. Original documents, bulk simulations and local working notes remain outside Git. No manuscript or policy brief is in preparation.
