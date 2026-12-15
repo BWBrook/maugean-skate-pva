@@ -1,8 +1,16 @@
-# OpenPVA `v2.5.0` Friction & Feature Backlog (Driven by Maugean Skate PVA)
+# OpenPVA feedback from the Maugean skate PVA
 
-This ledger is the explicit handoff contract between the **Maugean Skate Repo Agent** (`BWBrook/maugean-skate-pva`) and the **OpenPVA Director** (`BWBrook/OpenPVA`).
+*16 December 2026 · Suggestions for v2.5 based on the [v2.4.0 release](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2)*
 
-All entries were tested against **`OpenPVA v2.4.0` release commit `4ae7f5826da440ee93c8c9100be5cf17fef25bf2`** and **reassessed in Phase 3B (`T16`)** by benchmarking our custom global-capsule prototype (`R/model_seasonal.R`) directly against a 100% native monthly egg-stage implementation (`R/model_seasonal_native.R`). Harbour-specific physics (`O1–O4` DO dynamics, bathymetric strata, zone covariance) stay local in `R/`.
+## Suggested order for the engine team
+
+1. **Distinguish intervals from elapsed time** in summaries and plot labels (V25-07). Twelve monthly intervals currently end at “Year 12”. Keep the existing interval indices for compatibility.
+2. **Qualify the density example** (V25-08). In a delayed life cycle, feeding annual growth into a multiplier on fertility can leave substantial growth at capacity. A short worked example and a regression test would help. Both multiplier formulas work as specified.
+3. **Document the working movement callback** (V25-06). The high-level interface already supports varying the matrix each month. Consider an explicit biological role for `step_assign()` (V25-05) before further figure layout work.
+
+The [standalone R script](../scripts/check_openpva_feedback.R) reproduces all three numerical examples with OpenPVA alone. Download it and run `Rscript --vanilla check_openpva_feedback.R`. Its assertions describe v2.4.0. They are separate from the skate model's acceptance tests.
+
+Retain the disabled-step override safeguard. Monthly life tables, incubation, parent identifiers and changing destinations work with existing primitives. Defer a new egg API until there is a measured pedigree bottleneck at realistic scale. Harbour dynamics, survey inference and exposure definitions stay in the species project.
 
 ## Logging rules
 
@@ -14,12 +22,14 @@ Log an item here **only when real skate modelling proves it**—never speculate 
 
 | ID | Short title | Category | Priority | `v2.4.0` status | OpenPVA Director status |
 |---|---|---|---|---|---|
-| [`V25-01`](#v25-01--ergonomic-delayed-pre-recruit--egg-stage-abstraction) | Ergonomic delayed pre-recruit / egg-stage abstraction | `authoring` / `performance` | `medium` (reframed) | **Works natively in `v2.4.0`** (`R/model_seasonal_native.R`: `100%` `mother_id` & `pedigree = TRUE` preserved), though representing eggs inside `state$population` adds `~1.57×` agent load (`13,579` vs `8,658`) & `~2.0×` runtime (`24.66 s` vs `12.07 s` over `30` runs × `10` yr) | Pending triage |
+| [`V25-01`](#v25-01--ergonomic-delayed-pre-recruit--egg-stage-abstraction) | Delayed recruitment and egg stages | `authoring` / `performance` | `medium`, pending profiling | Native eggs retain maternal identifiers. Pedigree recording passed a small test. Full-scale timings used pedigree off | Pending triage |
 | [`V25-02`](#v25-02--diagnostics--ergonomics-for-sub-annual-dt--1-and-incubation-delays) | Diagnostics & ergonomics for sub-annual `dt < 1` and incubation delays | `diagnostics` | `low–medium` (downgraded) | **Native `life_table_metrics()` works to `~1e-14`** (`T16`) when expanded to monthly age + egg classes (`build_monthly_life_table()`); helper automation for `dt`-annualised $\lambda$ / birthday-gated `step_age()` would reduce boilerplate | Pending triage |
 | [`V25-03`](#v25-03--strict-override-check-on-disabled-steps) | Strict override check on disabled steps | `authoring` | `closed` | **Closed — retain existing `v2.4.0` safeguard.** Silent ineffective overrides risk masking broken parameter wiring (`T13`); `NA` masking in ensemble tables is already supported | Closed (Keep safeguard) |
 | [`V25-04`](#v25-04--formula-binding-for-dt-in-pva_model) | Formula binding for `dt` in `pva_model()` | `authoring` | `low` | Pass explicit numeric scalar `dt = 1 / 12` | Pending triage |
-| [`V25-05`](#v25-05--plotpva_lifecycle-node-truncation-crossing-edges--step_assign-role-tag) | `plot.pva_lifecycle()` label truncation, crossing edges & `step_assign(role=...)` | `diagnostics` | `medium` | Hard `~10`-char truncation and overlapping crossing edge labels persist at `2100x1050`; `step_assign()` hardcodes `role = "management"` so biological maturation renders as `"Management"` | Pending triage |
+| [`V25-05`](#v25-05--plotpva_lifecycle-node-truncation-crossing-edges--step_assign-role-tag) | Lifecycle layout and `step_assign(role=...)` | `diagnostics` | `medium` | Maturation renders as management. Several long labels truncate or overlap in the skate model | Pending triage |
 | [`V25-06`](#v25-06--movement-matrices-that-change-during-a-run) | Movement matrices that change during a run | `authoring` | `low` | A native destination callback works. The matrix formula only accepts parameters | Pending triage |
+| [`V25-07`](#v25-07--time-units-in-reports) | Time units in reports | `diagnostics` | `high` | Monthly steps appear as years | Pending triage |
+| [`V25-08`](#v25-08--density-feedback-in-structured-populations) | Density feedback in structured populations | `documentation` | `high` | At capacity the affected rate is divided by `growth`. Population replacement depends on where that rate enters the life cycle | Pending triage |
 
 ---
 
@@ -30,8 +40,8 @@ Log an item here **only when real skate modelling proves it**—never speculate 
 - **Category:** `authoring` / `performance`
 - **Priority:** `medium` *(reframed in Phase 3B from `high` after native `v2.4.0` benchmark `T16`)*
 - **Skate biological need:** Oviparous egg cases incubate ~7 months in immobile bathymetric strata independently of maternal death, then hatch into free-swimming neonates carrying maternal parentage (`mother_id`, `pedigree_F`).
-- **Phase 3B native `v2.4.0` proof (`T16`):** Using native `stage = "egg"` inside `pva_population` with `age` in months, `step_age(1L)`, `step_dispersal(eligible = ~ stage == "free_swimming")`, and `step_assign(stage = "free_swimming", select = ~ stage == "egg" & age >= 7L)` in [`R/model_seasonal_native.R`](../R/model_seasonal_native.R) **works completely cleanly in `OpenPVA v2.4.0`**, retains `100%` of `mother_id` after dam removal, reconciles in `summarise_accounting()`, and runs `pedigree = TRUE` (`0.69 s` at `N0 = 400`, `3 yr`). The remaining cost is purely population inflation: including incubating eggs inside `state$population` raised peak living records from `8,658` to `13,579` and runtime from `12.07 s` to `24.66 s` (`30` runs × `10` yr), and eats into `max_dense_kinship = 2000L` capacity faster when `pedigree = TRUE`.
-- **Why this generalises beyond Maugean skate:** Many fish, elasmobranch, reptile, amphibian, and seed-bank PVAs benefit from an ergonomic sugar (e.g., optional `stage` filtering on `step_census` defaults and kinship matrix sizing) or an optional pre-recruit buffer that avoids inflating `state$population` kinship matrices with high-mortality eggs.
+- **Phase 3B native test (T16).** The [native monthly example](../R/model_seasonal_native.R) uses `stage = "egg"`, age in months and `step_assign()` to hatch individuals. It retained maternal identifiers after dam removal and reconciled counts. The separate pedigree smoke test comprised two three-year runs starting with 400 free swimmers. In the [ten-year comparison](evidence/v0-verification-report.md) starting at 3,177 free swimmers, both implementations ran with pedigree tracking off. The native implementation peaked at 13,579 living agents including eggs and took 24.66 seconds for 30 runs. The custom one peaked at 8,658 living agents with eggs held separately and took 12.07 seconds. The programs differ in several ways. These timings cannot isolate the cost of an egg record or predict pedigree scaling.
+- **General use.** Eggs, diapause and seed banks can remain viable when a census of mobile or adult animals reaches zero. Show stage-specific metrics and distinguish a first threshold crossing from irreversible extinction. Only consider a separate buffer after profiling parentage and kinship at scale.
 - **Minimal reproducible example (`reprex`):**
 ```r
 # Native v2.4.0 egg-stage lifecycle retains mother_id cleanly; eggs count toward N & kinship size:
@@ -53,8 +63,10 @@ m <- OpenPVA::pva_model(
   OpenPVA::step_census(metrics = list(n_fs = ~ sum(stage == "free_swimming"), n_eggs = ~ sum(stage == "egg")))
 res <- OpenPVA::run_scenario(OpenPVA::compile_scenario(m, n_runs = 1L, seed = 1L))
 tail(res$census, 2)
+summarise <- OpenPVA::summarise_pva(res, metric = "n_fs", threshold = 1)
+summarise[c("p_ever_below", "p_below_at_horizon")]  # 1, 0 with this seed
 ```
-- **Director triage note:** *(Compare native `stage = "egg"` pedigree overhead at full harbour `N` before prioritising any engine changes.)*
+- **Suggested next check.** Profile pedigree storage and runtime separately from ordinary population size. Preserve stage-specific counts, parent identifiers and cohort reconciliation in any alternative implementation.
 
 ### V25-02 — Diagnostics & ergonomics for sub-annual `dt < 1` and incubation delays
 
@@ -99,7 +111,7 @@ try(OpenPVA::pva_model(
 - **Skate biological need:** Generate readable, accurately categorised publication lifecycle diagrams from `plot(model)` (`T12`) for 9–11 step annual and seasonal models.
 - **Verified findings:**
   1. Node labels truncate at `~10` characters (`harbour_...`, `monthly_sur...`, `capsule_inc...`) regardless of PNG width (`2100x1050`), and crossing global/state edge labels collide in the seasonal diagram (`docs/figures/lifecycle-seasonal.png`);
-  2. `step_assign()` hardcodes `role = "management"`, causing biological individual state transitions (such as `maturation` or `egg_hatching`) to be misclassified under the `"Management"` legend/colour rather than allowing `role = "demography"`.
+  2. `step_assign()` has no explicit role argument. Role inference falls back to management for the biological maturation example below. A demography override would make the legend meaningful.
 - **Minimal reproducible example (`reprex`):**
 ```r
 m <- OpenPVA::pva_model(
@@ -108,7 +120,7 @@ m <- OpenPVA::pva_model(
 ) |>
   OpenPVA::step_assign(field = "mature", value = TRUE, eligible = ~ !mature, probability = 0.5, name = "biological_maturation")
 lc <- OpenPVA::describe_lifecycle(m)
-print(lc[, c("name", "role")]) # role is forced to "management"
+print(lc[, c("name", "role")]) # biological_maturation is reported as management
 ```
 - **Director triage note:** *(Add optional `role` argument to `step_assign()` and improve node-width / edge-label deconfliction in `plot.pva_lifecycle()`.)*
 
@@ -131,3 +143,40 @@ OpenPVA::compile_scenario(m, n_runs = 1L, seed = 123L)
 ```
 
 The [working implementation](../R/v1_handoff.R) uses `step_process(dispersal_process(destination = ..., requires = "globals.transition"))`. Its callback looks up the origin row and samples the destination at run time. This preserves native dispersal accounting. A documented example of this pattern could suffice. If a general helper is added, keep compile-time checks for static matrices and validate patch labels and probabilities for each newly supplied matrix.
+
+The shorter [two-patch example](../scripts/check_openpva_feedback.R) also works with `step_dispersal(destination = ..., requires = "globals.P", uses = character())`. An environmental step supplies two matrices in succession. The animal goes A → B → A with complete accounting. The [study replay](evidence/v1-handoff/README.md) exercised three zones with oxygen-dependent movement among the cases.
+
+### V25-07 — Time units in reports
+
+**High priority for reporting.** The skate simulator uses `dt = 1/12` year. The interval counter and model events work correctly. The [summary implementation](https://github.com/BWBrook/OpenPVA/blob/4ae7f5826da440ee93c8c9100be5cf17fef25bf2/R/ensemble.R) calls the initial census year zero and assigns `time + 1` to subsequent censuses. The [plots](https://github.com/BWBrook/OpenPVA/blob/4ae7f5826da440ee93c8c9100be5cf17fef25bf2/R/plot.R) label that axis “Year” for trajectory, risk and accounting.
+
+```r
+library(OpenPVA)
+m <- pva_model(init = pva_population(sex = c("F", "M"), age = c(0L, 0L)),
+               n_steps = 12L, dt = 1/12) |>
+  step_remove(count = 1L, when = ~time == 5L) |>
+  step_census()
+fit <- run_scenario(compile_scenario(m, n_runs = 2L, seed = 81L))
+range(summarise_trajectory(fit)$year)  # 0, 12
+summarise_pva(fit, threshold = 2)[c("horizon", "time_to_threshold_mean")]  # 12, 6
+plot(fit, type = "risk", threshold = 2)
+```
+
+**Current workaround.** Interpret the numbers as interval counts. Our [growth diagnostic](../R/diagnostics.R) multiplies interval endpoints by `dt_years`. At the end-of-interval census above, elapsed years are 1 at the horizon and 0.5 when the threshold is first crossed.
+
+**Suggested contract.** Keep indices, event timing and probabilities unchanged. Use a neutral axis label such as “Interval” where years are unspecified. Offer elapsed time from the full run using `dt` for endpoints, crossing summaries and their time-scale uncertainties. A bare census table may lack `dt`. Require it for conversion or return intervals only. Document the convention for within-interval censuses. Test `dt` of 1, 1/2 and 1/12 with and without the initial census. The [example](../scripts/check_openpva_feedback.R) covers all six combinations.
+
+### V25-08 — Density feedback in structured populations
+
+**High priority for documentation.** The [density help topic](https://github.com/BWBrook/OpenPVA/blob/4ae7f5826da440ee93c8c9100be5cf17fef25bf2/man/density_multipliers.Rd) suggests a zero growth condition at capacity. Both Beverton–Holt and Ricker multipliers correctly return `1/growth` there. The affected vital rate determines how this translates to population growth.
+
+```r
+library(OpenPVA)
+pulse <- function(d) life_table_metrics(c(1, 1, 0), c(0, 0, 4 * d),
+                                        timing = "post_breeding", plus_group = FALSE)
+x <- pulse(1)                        # four daughters at age two, lambda = 2
+at_K <- function(g) pulse(beverton_holt_multiplier(100, 100, g))$lambda
+c(annual = at_K(x$lambda), lifetime = at_K(x$R0))  # sqrt(2), 1
+```
+
+**Current workaround and suggested example.** With a common multiplier on all fertility, lifetime daughters scale linearly. Use `growth = R0` when `R0 > 1` for a replacement point at capacity. The [monthly skate example](evidence/replacement.md) gives annualised growth factors at capacity of 1.08340 with `growth = lambda_annual` and 1.00000 with `growth = R0`. These are eigenvalues at fixed density. More complex feedback needs its own calibration. For example, if every breeder must pass two affected survival transitions, applying the same factor to each squares its effect. Qualify the help text in `scripts/rd_topics.R` and include a delayed-reproduction test for both curves. No change to either formula is needed.

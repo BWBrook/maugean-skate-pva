@@ -1,5 +1,10 @@
 # Evidence and analysis guide
 
+## Before projection
+
+- [Hatchlings needed for replacement and the interaction between abundance scale and density feedback](replacement.md)
+- [OpenPVA feedback and standalone examples](../openpva-v2.5-backlog.md)
+
 ## Monitoring assessment
 
 - [How far net duration could move the catch ratios](v1-effort/README.md) and [checks that need only effort records](v1-survey-design.md#check-effort-before-linking-catches)

@@ -2,7 +2,7 @@
 
 *15 December 2026 · Phase 3C.3 readiness assessment*
 
-The priority is to recover the sampling design behind the six monitoring years. [Woolley, Moreno & Semmens (2026), methods, Table 1 and Appendix 1](https://www.utas.edu.au/__data/assets/pdf_file/0005/1943078/2025-Macquarie-Harbour-Maugean-skate-population-status-and-monitoring-report.pdf) describe stratification and coverage of three main areas on each trip. The summaries do not supply the joint distribution of effort, soak, season, site and capture size. A search of the public report and project catalogues did not locate a verified public deployment file. This study has used no unpublished partner records. No data request has been sent.
+The priority is to recover the sampling design behind the six monitoring years. [Woolley, Moreno & Semmens (2026), methods, Table 1 and Appendix 1](https://www.utas.edu.au/__data/assets/pdf_file/0005/1943078/2025-Macquarie-Harbour-Maugean-skate-population-status-and-monitoring-report.pdf) describe stratification and coverage of three main areas on each trip. The summaries do not supply the joint distribution of effort, soak, season, site and capture size. A search of the public report and project catalogues did not locate a verified public deployment file. This study has used no unpublished partner records.
 
 ## Three quantities that could change the interpretation
 

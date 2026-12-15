@@ -1,12 +1,22 @@
 # Maugean skate PVA project state
 
-*15 December 2026 · Phase 3C.3 complete · Stage B frozen · ready for scientific review*
+*16 December 2026 · Phase 3C.3 complete · Stage B frozen · projection checks under way*
 
 **Decision.** Retain the population and egg history. Keep management rankings and the external comparison on hold. The [monitoring assessment](docs/evidence/v1-hindcast-report.md) has limited predictive skill, and [oxygen exposure](docs/evidence/v1-oxygen/README.md) depends on which stations stand in for occupied habitat. Historical model weights cannot supply probabilities for management effects.
 
-## Next decision for scientific review
+## Work that can proceed independently
 
-Which data can be made available in a form suitable for this public study? No request has gone to data custodians. Keep exact locations and original identifiers with them.
+The [first replacement checks](docs/evidence/replacement.md) put the requirement at 6.69 or 8.42 hatchlings per breeding female per year with the two maturity schedules at age limit 13. These are deterministic thresholds. The same two abundance interpretations that give identical historical catch-rate predictions can imply opposite growth directions if we fix one absolute carrying capacity.
+
+1. **Establish a baseline without interventions.** Compare growth at low density with replacement at an occupied density. Cross relative depletion with absolute scale, including a density-independent control. Check equilibrium, recovery after a perturbation and the location of the life stage affected by competition. Any historical feedback needs a separate reconstruction. Leave the frozen analysis intact.
+2. **Test the calendar transition.** Carry age, sex, maturity, zone and all seven incubation cohorts into January. Compare an uninterrupted simulation with a restart at that boundary using the same months of forcing. Verify births, first hatches, marked adults, cohort losses and November censuses before adding future shocks.
+3. **Test exposure without assuming an intervention effect.** Use historical sequences that keep months, zones and depths together. Withhold entire years to check persistence and low-oxygen spells against a seasonal reference within a consistent observing system. Test the demographic effect of a repeated stress sequence separately from its unknown future frequency. Report the change in survival or reproduction needed for replacement.
+
+The [OpenPVA handoff](docs/openpva-v2.5-backlog.md) and [standalone examples](scripts/check_openpva_feedback.R) cover reporting units, density calibration and time-varying movement. No engine change is needed to pursue the work above.
+
+## Evidence still needed
+
+Survey effort details remain outstanding. No additional deployment data have entered the analysis. Keep exact locations and original identifiers with the custodians.
 
 1. **Survey design first.** Confirm how mean soak was calculated and how the filtered deployments were selected. The [duration analysis](docs/evidence/v1-effort/README.md) gives a simple first check with the count of 2022 deployments lasting at least an hour. Recover the [six years of net effort](docs/evidence/v1-survey-design.md), including zero catches, and link the size and sex of each catch. Do seasons, depths, soak times and areas overlap enough for a common comparison? If only grouped data are available, start with comparable gear and effort in shared winter and spring strata. Check support before fitting a new model.
 2. **Habitat at each stage.** Separate juvenile detections and search effort from capsule searches and condition. Include the shallows, seasonal coverage and local bottom conditions. Compare the exposures at occupied depths with the one persistent deep station in each of Swan Basin and the WHA. A higher priority for one station or intervention cannot be inferred from the current profiles.

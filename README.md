@@ -19,7 +19,7 @@ The [six-survey assessment](docs/evidence/v1-hindcast-report.md) separates a ris
 
 ## Reproduce the work
 
-Use [OpenPVA v2.4.0 at the pinned commit](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2) and R 4.6.2 for the recorded runs. The [execution guide](docs/evidence/v1-reproduction.md) covers an isolated installation, quick checks, large experiments and the order of the forecast and scoring steps. With the pinned R library active, one offline command checks the historical records and runs 18 analytical tests using only the tracked files.
+Use [OpenPVA v2.4.0 at the pinned commit](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2) and R 4.6.2 for the recorded runs. The [execution guide](docs/evidence/v1-reproduction.md) covers an isolated installation, quick checks, large experiments and the order of the forecast and scoring steps. With the pinned R library active, one offline command checks the historical records and runs 19 analytical tests, including [replacement and density feedback](docs/evidence/replacement.md), using only the tracked files.
 
 ```sh
 Rscript --vanilla scripts/check_public_evidence.R

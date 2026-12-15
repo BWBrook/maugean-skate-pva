@@ -17,7 +17,7 @@ Use a single worker on Windows. The studies use separate deterministic seeds per
 
 ## One-command public check
 
-The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and eight design documents against the [checksum list](v1-record-sha256.csv). It then runs 18 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer and oxygen tests. No files are downloaded.
+The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and eight design documents against the [checksum list](v1-record-sha256.csv). It then runs 19 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer, oxygen tests and [replacement under density feedback](replacement.md). No files are downloaded.
 
 ```sh
 Rscript --vanilla scripts/check_public_evidence.R

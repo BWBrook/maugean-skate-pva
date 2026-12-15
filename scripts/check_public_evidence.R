@@ -51,7 +51,7 @@ checks <- c("check_v1","check_v1_protocol","check_v1_cohorts","check_v1_archive"
             "summarise_v1_rank_check","summarise_v1_handoff","check_v1_handoff",
             "check_v1_oxygen","summarise_v1_oxygen_population",
             "check_v1_physical_scope","check_v1_exposure","check_v1_egg_evidence",
-            "check_v1_timing")
+            "check_v1_timing","check_replacement")
 for (name in checks) run(name)
 run("run_v1_depth_weights","--check")
 if ("--smoke" %in% args) {
