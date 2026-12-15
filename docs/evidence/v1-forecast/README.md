@@ -21,3 +21,9 @@ The combined mass of HA and HX is 0.176 under the [survey-only calculation](evid
 The [prediction table](predictions.csv) gives count distributions and composition probabilities **before** revealing the size and focal-site sample sizes. `juvenile` means a fish below 600 mm, `wha` means WHA conditional on WHA plus Table Head, and `spring_winter` is a ratio of expected survey rates. [Component weights](components.csv), [parameter marginals](marginals.csv), [benchmark filters](baseline-filters.csv) and [seasonal diagnostics](seasonal-diagnostic.csv) retain the conditioning choices. [SHA-256 fingerprints](input-sha256.csv) identify sources and the serialised training object.
 
 Verify the committed packet with `Rscript --vanilla scripts/check_v1_archive.R --forecast`. The forecast stage is complete. Full-period scores are a separate record.
+
+## Demographic quantities before scoring
+
+After the [forecast commit](https://github.com/BWBrook/maugean-skate-pva/commit/533366fd1b300e28e0254fa20f017cbae5a36aa8), [this diagnostic](../../../scripts/run_v1_training_targets.R) transformed the saved component masses into the [training target table](training-targets.csv) in the same isolated directory. It verifies each integrated log evidence against the original values. Run `Rscript --vanilla scripts/run_v1_training_targets.R --workers=8` after `--stage=forecast` to reproduce it. No observation was added and no tuning or refit performed.
+
+The two estimates of mean adult abundance are conditional on applying the same Chao scale to either all free swimmers or the nominal gear-vulnerable group. The training mixture with tags gives medians 353 and 1,451 respectively. The prior alone gives 382 and 1,912. The training-only table is a record of how the evidence changes the distributions. The designated external forecast will condition on the entire monitoring period.
