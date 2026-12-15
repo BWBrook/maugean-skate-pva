@@ -154,3 +154,22 @@ For a separate check against the original August 2024 sonde workbook, place the 
 ```sh
 uv run --script scripts/match_v1_profiles.py
 ```
+
+## Population sensitivity to the station set
+
+The [population check](v1-oxygen/population.md) runs without the original workbooks. These commands read the public tables, check the calculations and generate the figure. The two smoke runs use small subsets. When using Windows, set `--workers=1`.
+
+```sh
+Rscript --vanilla scripts/summarise_v1_oxygen_population.R
+Rscript --vanilla scripts/plot_v1_oxygen_population.R
+Rscript --vanilla scripts/run_v1_oxygen_population.R --quick --workers=2
+Rscript --vanilla scripts/run_v1_zone_diagnostic.R --quick --workers=2
+```
+
+For the full deterministic experiment and the subsequent exploratory zone comparison, use the following. The second command independently uses the original projection to check both endpoints against the public `population.csv`. If recreating that table in a fresh directory, first copy `outputs/v1_oxygen/population.csv` to `docs/evidence/v1-oxygen/`. The last step checks all three files against the public versions, creating missing tables.
+
+```sh
+Rscript --vanilla scripts/run_v1_oxygen_population.R --workers=18
+Rscript --vanilla scripts/run_v1_zone_diagnostic.R --workers=8
+Rscript --vanilla scripts/summarise_v1_oxygen_population.R --export
+```
