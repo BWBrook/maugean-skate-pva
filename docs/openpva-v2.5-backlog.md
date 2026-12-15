@@ -10,15 +10,16 @@ Log an item here **only when real skate modelling proves it**—never speculate 
 - **Generalisable `OpenPVA` core/authoring candidate (`v2.5.0`):** A capability or ergonomic improvement that serves many conservation PVAs while respecting `OpenPVA`'s pure-base-R, zero-external-Imports, zero-hidden-state architecture.
 - **Skate-specific local process (keep here in `R/`):** Species- or harbour-specific mechanics that belong naturally in a project-defined `pva_process()` / `step_process()`.
 
-## Summary table (Phase 3B Reassessed)
+## Summary table through Phase 3C.3
 
-| ID | Short title | Category | Priority | `v2.4.0` status / Phase 3B reassessment | OpenPVA Director status |
+| ID | Short title | Category | Priority | `v2.4.0` status | OpenPVA Director status |
 |---|---|---|---|---|---|
 | [`V25-01`](#v25-01--ergonomic-delayed-pre-recruit--egg-stage-abstraction) | Ergonomic delayed pre-recruit / egg-stage abstraction | `authoring` / `performance` | `medium` (reframed) | **Works natively in `v2.4.0`** (`R/model_seasonal_native.R`: `100%` `mother_id` & `pedigree = TRUE` preserved), though representing eggs inside `state$population` adds `~1.57×` agent load (`13,579` vs `8,658`) & `~2.0×` runtime (`24.66 s` vs `12.07 s` over `30` runs × `10` yr) | Pending triage |
 | [`V25-02`](#v25-02--diagnostics--ergonomics-for-sub-annual-dt--1-and-incubation-delays) | Diagnostics & ergonomics for sub-annual `dt < 1` and incubation delays | `diagnostics` | `low–medium` (downgraded) | **Native `life_table_metrics()` works to `~1e-14`** (`T16`) when expanded to monthly age + egg classes (`build_monthly_life_table()`); helper automation for `dt`-annualised $\lambda$ / birthday-gated `step_age()` would reduce boilerplate | Pending triage |
 | [`V25-03`](#v25-03--strict-override-check-on-disabled-steps) | Strict override check on disabled steps | `authoring` | `closed` | **Closed — retain existing `v2.4.0` safeguard.** Silent ineffective overrides risk masking broken parameter wiring (`T13`); `NA` masking in ensemble tables is already supported | Closed (Keep safeguard) |
 | [`V25-04`](#v25-04--formula-binding-for-dt-in-pva_model) | Formula binding for `dt` in `pva_model()` | `authoring` | `low` | Pass explicit numeric scalar `dt = 1 / 12` | Pending triage |
 | [`V25-05`](#v25-05--plotpva_lifecycle-node-truncation-crossing-edges--step_assign-role-tag) | `plot.pva_lifecycle()` label truncation, crossing edges & `step_assign(role=...)` | `diagnostics` | `medium` | Hard `~10`-char truncation and overlapping crossing edge labels persist at `2100x1050`; `step_assign()` hardcodes `role = "management"` so biological maturation renders as `"Management"` | Pending triage |
+| [`V25-06`](#v25-06--movement-matrices-that-change-during-a-run) | Movement matrices that change during a run | `authoring` | `low` | A native destination callback works. The matrix formula only accepts parameters | Pending triage |
 
 ---
 
@@ -110,3 +111,23 @@ lc <- OpenPVA::describe_lifecycle(m)
 print(lc[, c("name", "role")]) # role is forced to "management"
 ```
 - **Director triage note:** *(Add optional `role` argument to `step_assign()` and improve node-width / edge-label deconfliction in `plot.pva_lifecycle()`.)*
+
+
+### V25-06 — Movement matrices that change during a run
+
+**Low priority, authoring.** An environmental process sets the current month's destination probabilities. This is useful for seasonal migration or changing habitat quality. The HM [individual replay](evidence/v1-handoff/README.md) needs a different matrix between steps for the same run. OpenPVA v2.4.0 resolves a transition formula at build time. This short example fails consistently in [the transfer tests](../scripts/check_v1_handoff.R).
+
+```r
+Z <- c("A", "B")
+P <- matrix(c(0.8, 0.2, 0.1, 0.9), 2, byrow = TRUE,
+            dimnames = list(Z, Z))
+m <- OpenPVA::pva_model(
+  init = OpenPVA::pva_population(sex = "F", age = 1L, patch_id = "A"),
+  fields = list(patch_id = "A"), globals = list(P = P), n_steps = 1L
+) |>
+  OpenPVA::step_dispersal(transition = ~P, field = "patch_id")
+OpenPVA::compile_scenario(m, n_runs = 1L, seed = 123L)
+# ~P must depend on parameters only, because it is needed when the model is built
+```
+
+The [working implementation](../R/v1_handoff.R) uses `step_process(dispersal_process(destination = ..., requires = "globals.transition"))`. Its callback looks up the origin row and samples the destination at run time. This preserves native dispersal accounting. A documented example of this pattern could suffice. If a general helper is added, keep compile-time checks for static matrices and validate patch labels and probabilities for each newly supplied matrix.

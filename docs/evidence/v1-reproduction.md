@@ -120,3 +120,22 @@ Rscript --vanilla scripts/check_v1_rank_rows.R --workers=12
 ```
 
 The replay uses four rows of the earlier synthetic experiment. The summary with `--export` checks the raw results against the compact files and refuses to overwrite differences. Without that option it uses only the Git files. The last command reads the compact replication and reconstructs the same five extreme histories through the original R code. Inspect `outputs/rank_direct/check.csv` against [the reference errors](v1-audit/rank-direct.csv). Floating point differences can vary by platform. The tolerance is $10^{-8}$. These jobs read no empirical survey responses or external outcomes.
+
+## Population and egg transfer
+
+The [handoff design](v1-handoff-design.md) and [results](v1-handoff/README.md) are independent of the forecast and score pipeline. The first command needs only base R and the public tables. The next three are small integration checks with the pinned OpenPVA installation.
+
+```sh
+Rscript --vanilla scripts/summarise_v1_handoff.R
+Rscript --vanilla scripts/check_v1_handoff.R
+Rscript --vanilla scripts/run_v1_handoff.R --quick --workers=2
+Rscript --vanilla scripts/run_v1_restart.R --quick
+```
+
+To reproduce all individual censuses and both abundance mappings from the tracked inputs, run the following. Omit the worker argument for a serial run. The two drivers write under `outputs/`. The export option verifies existing public files and creates missing ones.
+
+```sh
+Rscript --vanilla scripts/run_v1_handoff.R --workers=16
+Rscript --vanilla scripts/run_v1_restart.R --workers=8
+Rscript --vanilla scripts/summarise_v1_handoff.R --export
+```

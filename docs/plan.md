@@ -70,7 +70,7 @@ Catch structural ecological flaws, parameter-scale mismatches, or missing manage
 
 - **3C.1 and 3C.1b** recover data, verify observation models, examine synthetic recovery, predictive calibration and power, and obtain independent [methods review](evidence/phase3c-review.md). Preserve the [forecast protocol](evidence/v1-conditional-protocol.md) in Git before empirical fitting.
 - **3C.2** fit three survey years and the dated tag record. Commit the forecasts. Score the three later surveys, refit the full history and test assumptions. Commit the [CKMR predictions](evidence/ckmr-preregistration-lock.md) before any external comparison. Independently audit the hindcast and its interpretation.
-- **3C.3** assess readiness for V2–V3 across biological and environmental alternatives. Require a defensible connection from the historical model to the intervention model. Carry structural ambiguity forward explicitly. Keep the [general engine backlog](openpva-v2.5-backlog.md) separate from species code.
+- **3C.3** assess readiness for V2–V3 across biological and environmental alternatives. [Test transition to the individual model](evidence/v1-handoff/README.md) and require a defensible connection between historical exposure and interventions. Carry structural ambiguity forward explicitly. Keep the [general engine backlog](openpva-v2.5-backlog.md) separate from species code.
 
 ### Phase 3D — `V4–V5` Value of Information, genetics/pedigree diagnostics & final cross-lab audit
 - Extend analyses to Value of Information (`EVPI`, `EVSI`), pedigree/inbreeding (`G0–G3`, `M0–M2`), and long-horizon diagnostics once simpler management comparisons are credible.

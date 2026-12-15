@@ -2,6 +2,8 @@
 
 ## Monitoring assessment
 
+- [Transition to individuals, living eggs and consequences of a stable restart](v1-handoff/README.md) and [prospective design for the test](v1-handoff-design.md)
+
 - [Six surveys, conditional forecasts and implications](v1-hindcast-report.md)
 - [Forecasts before scoring](v1-forecast/README.md), [scores and refitted tests](v1-hindcast/README.md) and [Stage B forecasts](ckmr-freeze/README.md)
 - [Post-lock experiments](v1-review-experiments.md), [diagnostic tables](v1-diagnostics/README.md) and [next survey analysis](v1-survey-design.md)
