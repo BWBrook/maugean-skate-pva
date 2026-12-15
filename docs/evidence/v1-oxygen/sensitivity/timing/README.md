@@ -64,6 +64,8 @@ The first model age with positive maturity is 48 months for females and 36 month
 
 Across the measured records, reversing the allocation order changes the early share by at most 2.90 percentage points for HJ and 0.46 for HE/HX. The largest absolute change in a single year's attributed response exceeds the gap between the two seasonal maxima in 69 of 2,142 egg settings, zero of 270 HJ settings, and three of the 270 HJ settings with exchanged timing. The decade totals do not depend on the order. Precise attribution to an individual year deserves more caution.
 
+The early share for eggs follows in large part from the lag and census date. The actual surveys include immature animals and continue through 2025. This modelled mature endpoint cannot show whether recent recruitment contributed to those catches.
+
 The results favour examining **cohorts at the relevant ages**. Recent oxygen conditions can be assessed against egg and juvenile outcomes before they could register in a mature census. To learn which exposure series applies, we need observations of stage, season, depth and search effort, including unsuccessful searches. These calculations cannot allocate survey effort or rank management options.
 
 ## Data and verification

@@ -17,7 +17,7 @@ Use a single worker on Windows. The studies use separate deterministic seeds per
 
 ## One-command public check
 
-The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and seven design documents against the [checksum list](v1-record-sha256.csv). It then runs 17 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer and oxygen tests. No files are downloaded.
+The [evidence checker](../../scripts/check_public_evidence.R) verifies 28 numerical tables and eight design documents against the [checksum list](v1-record-sha256.csv). It then runs 18 independent R sessions covering the historical code, held survey scores, synthetic and post-fit summaries, external scoring on artificial data, deployment checks, individual transfer and oxygen tests. No files are downloaded.
 
 ```sh
 Rscript --vanilla scripts/check_public_evidence.R
@@ -27,7 +27,7 @@ Rscript --vanilla scripts/check_public_evidence.R
 - `--git` also compares each digest with the blob at the listed commit. This option needs Git history. Use `--records --git` for a quick provenance check in a clone.
 - `--smoke` adds eight short runs, including the compiled rank calculation. These require a C compiler and write to ignored working directories. They exercise the pipeline without reproducing the large simulations.
 
-The checksum list was created after the experiments. The table records point to the first deposit in the forecast, training or scoring commit. The seven designs are the pre-fit V1 protocol, the amended plan for the independent replication, the individual replay, the station substitutions, the exposure perturbations, the depth-weight comparison and the timing study. Hashes can establish agreement with those files. They cannot establish who had seen the data. The dated [comparison record](ckmr-preregistration-lock.md) describes exposure and chronology. Leave the design documents and forecasts intact when appending later work.
+The checksum list was created after the experiments. The table records point to the first deposit in the forecast, training or scoring commit. The eight designs are the pre-fit V1 protocol, the amended plan for the independent replication, the individual replay, the station substitutions, the exposure perturbations, the depth-weight comparison, the timing study and the corrected net-duration analysis design. Hashes can establish agreement with those files. They cannot establish who had seen the data. The dated [comparison record](ckmr-preregistration-lock.md) describes exposure and chronology. Leave the design documents and forecasts intact when appending later work.
 
 ## Fast checks
 
@@ -239,3 +239,15 @@ The full computation uses the original and matched oxygen profiles and the publi
 Rscript --vanilla scripts/run_v1_timing.R --workers=24
 Rscript --vanilla scripts/check_v1_timing.R --export
 ```
+
+## Net duration and effort
+
+The [duration analysis](v1-effort/README.md) and [deployment checks](v1-survey-design.md) use tracked margins and synthetic fixtures. Both run without any original deployment files. The checks test the bounds on duration-adjusted effort, verify finite allocations, enumerate response curves, compare the analytical threshold with a numerical search and check the effect of a single exceptional duration.
+
+```sh
+Rscript --vanilla scripts/check_v1_deployments.R
+Rscript --vanilla scripts/check_v1_duration.R
+Rscript --vanilla scripts/plot_v1_duration.R
+```
+
+Use `--export` with the duration check to recreate any missing summary tables. Existing tables must agree. The [first design](https://github.com/BWBrook/maugean-skate-pva/commit/10f52c65d9aa49615f0b25501b7d1690feca8b7c) reversed the roles of the two years in one sentence. The recorded [correction](v1-effort-design.md) precedes calculation of all pairs. The additional positive minima, sufficient counts and calculations using known durations followed the first set of bounds.

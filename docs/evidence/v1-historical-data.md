@@ -62,6 +62,7 @@ The monthly gillnet mortality schedule is a scenario assumption of 0.020 per yea
 | 2024 | 101 / 315 | 1.5 | 11 / 99 | 8 / 100 | 47 / 52 / 3 |
 | 2025 | 105 / 424 | 1.6 | 8 / 104 | 8 / 104 | 46 / 47 / 12 |
 
+- The [subsequent effort check](v1-effort/README.md) documents a conflict between the stated two-hour restriction and the 2014 mean. The annual Table 1 means remain the inputs to the frozen forecast. The individual distributions, filter sequence and precise definition of the average require confirmation.
 - Figure 2 percentages and sex totals define the primary small-fish sample. The 600 mm cutoff is an observed length class. Age and maturity remain latent. The appendix totals in the two size columns differ from its length-frequency totals in 2014, 2022 and 2024. Use those two columns together in the alternative analysis.
 - The [length histogram](../../data/historical-length-bins.csv) preserves the 9 male fish in 2014 and 18 in 2025 whose exact bins the digitisation could not recover. Bounds allow any placement of those fish and any position within each recorded bin. Neither binned lengths nor their back-calculated ages supply a second likelihood.
 - In Figure 8, 47 of 102 gives 46% in the WHA in 2024. Extra areas were sampled, so the remainder after TH and WHA cannot be assigned to Swan Basin. The focal comparison conditions on TH plus WHA. It remains sensitive to effort by site, which is unavailable.

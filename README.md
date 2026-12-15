@@ -6,7 +6,7 @@ This project uses public evidence to study *Zearaja maugeana* in Macquarie Harbo
 
 ## What the monitoring analysis found
 
-The [six-survey assessment](docs/evidence/v1-hindcast-report.md) separates a rise across shared seasons in 2023 from a later shift towards spring. A constant rate with variable annual counts predicted the next three counts better than any of the biological hypotheses. The estimated probability of adult decline depends strongly on assumed productivity. The [external predictions](docs/evidence/ckmr-freeze/README.md) are frozen. Management comparisons remain open.
+The [six-survey assessment](docs/evidence/v1-hindcast-report.md) separates a rise across shared seasons in 2023 from a later shift towards spring. A constant rate with variable annual counts predicted the next three counts better than any of the biological hypotheses. [Bounds on the effect of net duration](docs/evidence/v1-effort/README.md) show how the number of nets fished for at least one hour in 2022 could test a possible explanation. The estimated probability of adult decline depends strongly on assumed productivity. The [external predictions](docs/evidence/ckmr-freeze/README.md) are frozen. Management comparisons remain open.
 
 ## Start here
 
@@ -19,13 +19,13 @@ The [six-survey assessment](docs/evidence/v1-hindcast-report.md) separates a ris
 
 ## Reproduce the work
 
-Use [OpenPVA v2.4.0 at the pinned commit](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2) and R 4.6.2 for the recorded runs. The [execution guide](docs/evidence/v1-reproduction.md) covers an isolated installation, quick checks, large experiments and the order of the forecast and scoring steps. With the pinned R library active, one offline command checks the historical records and runs 17 analytical tests using only the tracked files.
+Use [OpenPVA v2.4.0 at the pinned commit](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2) and R 4.6.2 for the recorded runs. The [execution guide](docs/evidence/v1-reproduction.md) covers an isolated installation, quick checks, large experiments and the order of the forecast and scoring steps. With the pinned R library active, one offline command checks the historical records and runs 18 analytical tests using only the tracked files.
 
 ```sh
 Rscript --vanilla scripts/check_public_evidence.R
 ```
 
-Use `--records --git` to compare the 35 recorded files with their original commits in a full checkout, or `--smoke` to add eight small end-to-end runs. The latter requires a C compiler.
+Use `--records --git` to compare the 36 recorded files with their original commits in a full checkout, or `--smoke` to add eight small end-to-end runs. The latter requires a C compiler.
 
 The [data dictionary](data/README.md) explains the derived inputs and public source checksums. Model code is in [R/](R/) and drivers in [scripts/](scripts/). Third-party documents, raw workbooks, local material and regenerable bulk outputs stay outside Git.
 

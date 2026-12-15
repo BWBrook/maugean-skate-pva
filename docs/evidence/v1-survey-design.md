@@ -47,7 +47,9 @@ For instance, consider a synthetic stratum with 1 and 2 hours in one year and 1.
 
 The local `per_set` table also gives `nearest_ratio`. For each duration find its closest duration in each year in the same stratum, using the longer time divided by the shorter. Record the largest of those minimum ratios, leaving it missing for unshared strata. This measures local gaps even where the ranges overlap. It allows reuse of sets and does not define a matched sample. A suitable tolerance would require information about retrieval protocols and timing precision. Inspect trip counts and possible early retrieval too.
 
-The [duration study design](v1-effort-design.md) specifies a separate sensitivity analysis using only the published margins. The 2014 mean exceeds the nominal limit described in the later report.
+The [duration study](v1-effort/README.md) uses only the published margins. The 2014 mean exceeds the nominal limit described in the later report. A check on just the 420 filtered 2022 deployments can establish whether all three later catch rates exceed the 2022 rate across a broad class of diminishing returns to soak time. A count of at least 234 deployments lasting an hour or longer would suffice, conditional on the means and response assumptions. The actual count is unknown.
+
+For the smaller exercise, run `v1_effort_margins(sets)` with just `year`, `soak_hours` and `included`. Apply each filter in turn. Confirm that the columns for all, included and excluded durations reconcile, and resolve unusable durations before applying the bounds. `root_hours` sums the square roots of individual durations. The three capped totals are in hours after truncating each set to the indicated number of minutes. For design overlap also compare all otherwise eligible deployments with those retained for analysis. Document missing information and retrieval triggers. Keep the calendar-year convention when grouping summer, with December in the same reporting year as January and February. Analyse exact months separately.
 
 ## Checks before using any new file
 

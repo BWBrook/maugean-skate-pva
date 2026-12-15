@@ -75,3 +75,32 @@ v1_effort_support <- function(sets,years=sort(unique(sets$year)),time=c("season"
                         nearest_ratio=ratio)
   list(by_year=by_year,overlap=overlap,per_set=per_set)
 }
+
+# A smaller, duration-only extract can be evaluated independently of
+# stratum matching. Include counts of unusable records in every summary.
+# No columns containing catches, locations or identifiers are required.
+v1_effort_margins <- function(sets) {
+  need <- c("year","soak_hours","included")
+  stopifnot(is.data.frame(sets),nrow(sets)>0,all(need %in% names(sets)),
+            !anyDuplicated(names(sets)),is.numeric(sets$year),all(is.finite(sets$year)),
+            all(sets$year==floor(sets$year)),is.numeric(sets$soak_hours),
+            is.logical(sets$included),!anyNA(sets$included))
+  rows <- function(year) {
+    i <- sets$year==year
+    use <- list(all=i,included=i & sets$included,excluded=i & !sets$included)
+    do.call(rbind,lapply(names(use),function(g) {
+      h <- sets$soak_hours[use[[g]]]
+      d <- h[is.finite(h) & h>0]
+      values <- if (length(d)) {
+        c(min(d),mean(d),max(d),sum(d),sum(sqrt(d)),sum(d>=1),sum(d>2),sum(d>5.5),
+          sum(pmin(d,93/60)),sum(pmin(d,99/60)),sum(pmin(d,111/60)))
+      } else rep(NA_real_,11L)
+      names(values) <- c("minimum","mean","maximum","hours","root_hours",
+                         "at_least_1h","over_2h","over_5_5h",
+                         "capped_93m","capped_99m","capped_111m")
+      data.frame(year=year,group=g,sets=length(h),unusable=length(h)-length(d),
+                 as.list(values))
+    }))
+  }
+  do.call(rbind,lapply(sort(unique(sets$year)),rows))
+}

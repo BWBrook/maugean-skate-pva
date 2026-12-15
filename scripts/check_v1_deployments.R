@@ -101,6 +101,14 @@ if (sys.nframe()==0L) {
   # First analyse effort alone. Four summer sets in a cell with
   # overlapping ranges, two within the interval, no exact durations.
   effort <- a[setdiff(names(a),c("catch","exclusion"))]
+  margins <- v1_effort_margins(effort[c("year","soak_hours","included")])
+  stopifnot(identical(margins,v1_effort_margins(a)),nrow(margins)==6L,
+            identical(margins$unusable,c(1L,0L,1L,1L,0L,1L)),
+            all(is.na(margins$hours[margins$group=="excluded"])),
+            all(margins$at_least_1h[margins$group=="included"]==4L),
+            abs(margins$capped_111m[2]-4.85)<1e-10,
+            abs(margins$capped_93m[5]-6.15)<1e-10,
+            margins$over_2h[2]==0,margins$over_2h[5]==1)
   support <- v1_effort_support(effort)
   m <- support$by_year
   stopifnot(identical(support,z$support),all(m$included==4),all(m$shared_stratum==4),

@@ -2,6 +2,7 @@
 
 ## Monitoring assessment
 
+- [How far net duration could move the catch ratios](v1-effort/README.md) and [checks that need only effort records](v1-survey-design.md#check-effort-before-linking-catches)
 - [How the timing of oxygen exposure and the final census affect mature counts](v1-oxygen/sensitivity/timing/README.md)
 - [How habitat assumptions affect the apparent importance of oxygen measurements](v1-oxygen/sensitivity/README.md)
 - [Wild egg collections, depths and trawl effort, with a correction to the original literature summary](v1-oxygen/eggs.md)
