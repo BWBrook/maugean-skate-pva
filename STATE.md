@@ -1,20 +1,17 @@
 # Maugean skate PVA project state
 
-*17 December 2026 · Phase 3C.4 under way · Stage B frozen*
+*17 December 2026 · Phase 3C.4 ready for independent review · Stage B frozen*
 
 **Decision.** Retain the population and egg history. Keep management rankings and the external comparison on hold. The [monitoring assessment](docs/evidence/v1-hindcast-report.md) has limited predictive skill, and [oxygen exposure](docs/evidence/v1-oxygen/README.md) depends on which stations stand in for occupied habitat. Historical model weights cannot supply probabilities for management effects.
 
-## Work in progress
+## Baseline ready for review
 
-The [baseline design](docs/evidence/baseline/design.md) separates equilibrium, calendar transfer, environmental prediction and low-density replacement tests. New work uses OpenPVA 2.4.1 in a separate library. Historical analyses retain 2.4.0.
+The [demographic and environmental experiments](docs/evidence/baseline/README.md) are complete. The next step is the [independent review](docs/evidence/baseline/review.md) before substantial stochastic projections. The [reproduction guide](docs/evidence/baseline/reproduce.md) separates the new OpenPVA 2.4.1 work from the historical analysis on 2.4.0. The [OpenPVA checks](docs/openpva-v2.5-backlog.md) close V25-05 through V25-08 for this study.
 
-The [first replacement checks](docs/evidence/replacement.md) put the requirement at 6.69 or 8.42 hatchlings per breeding female per year with the two maturity schedules at age limit 13. These are deterministic thresholds. The same two abundance interpretations that give identical historical catch-rate predictions can imply opposite growth directions if we fix one absolute carrying capacity.
-
-1. **Establish a baseline without interventions.** Compare growth at low density with replacement at an occupied density. Cross relative depletion with absolute scale, including a density-independent control. Check equilibrium, recovery after a perturbation and the location of the life stage affected by competition. Any historical feedback needs a separate reconstruction. Leave the frozen analysis intact.
-2. **Test the calendar transition.** Carry age, sex, maturity, zone and all seven incubation cohorts into January. Compare an uninterrupted simulation with a restart at that boundary using the same months of forcing. Verify births, first hatches, marked adults, cohort losses and November censuses before adding future shocks.
-3. **Test exposure without assuming an intervention effect.** Use historical sequences that keep months, zones and depths together. Withhold entire years to check persistence and low-oxygen spells against a seasonal reference within a consistent observing system. Test the demographic effect of a repeated stress sequence separately from its unknown future frequency. Report the change in survival or reproduction needed for replacement.
-
-The [OpenPVA handoff](docs/openpva-v2.5-backlog.md) and [standalone examples](scripts/check_openpva_feedback.R) cover reporting units, density calibration and time-varying movement. No engine change is needed to pursue the work above.
+- **Recovery and replacement.** The reference model with egg and juvenile oxygen losses can replace itself at low density under repeating 2012–23 profiles. With Beverton–Holt feedback on egg production and half of every benign equilibrium cohort initially present, mature females fell from 50% to 40.8% of their benign equilibrium in 27 years. The [stages and rates](docs/evidence/baseline/methods.md) are assumptions. These trajectories concern constructed populations.
+- **Age structure and size.** A hypothetical count of 3,177 fish at least 550 mm long implies about 14,035 or 18,304 free swimmers in two regulated equilibrium populations. Both imply 915 mature females under the assumed common early mortality. The [historical translation](docs/evidence/replacement.md) differed. An abundance conversion depends on the assumed composition.
+- **Oxygen.** Whole years predicted the size of adjacent monthly changes better than shuffled calendar months. Skill for the longest run of observations below 40% was inconsistent. Applying survival curves to a calendar-month average can give a materially different threshold from applying them separately at each observed exposure.
+- **January restart.** All 12 [dated histories](docs/evidence/baseline/calendar.csv) continued across January 2026 with their egg and population composition retained. The assigned 2012 analogue tests continuity. Density feedback belongs in any new regulated history from its start.
 
 ## Evidence still needed
 
@@ -53,6 +50,7 @@ Survey effort details remain outstanding. No additional deployment data have ent
 | 3C.1b | Revised likelihoods, recovery, power, reference calibration and methods review complete. Integrated forecast calibration and fixed controls complete |
 | 3C.2 | [Three-survey forecasts](docs/evidence/v1-forecast/) and [full-history predictions](docs/evidence/ckmr-freeze/) frozen. Results reviewed. No [external comparison](docs/evidence/ckmr-preregistration-lock.md) yet |
 | 3C.3 | [Survey input checks](docs/evidence/v1-survey-design.md) and [duration bounds](docs/evidence/v1-effort/README.md) complete. [Individual replay](docs/evidence/v1-handoff/README.md), [station comparison](docs/evidence/v1-oxygen/population.md), [exposure and depth checks](docs/evidence/v1-oxygen/sensitivity/README.md), [timing and egg allocation](docs/evidence/v1-oxygen/sensitivity/timing/README.md) complete. V2–V3 comparisons deferred |
+| 3C.4 | [Baseline and stress tests](docs/evidence/baseline/README.md) complete on OpenPVA 2.4.1. [Independent review pending](docs/evidence/baseline/review.md) |
 | 3D | Value of information and genetics remain deferred |
 
 See the [study plan](docs/plan.md) and [reproduction guide](docs/evidence/v1-reproduction.md). The study uses public data only. Original documents, bulk simulations and local working notes remain outside Git. No manuscript or policy brief is in preparation.

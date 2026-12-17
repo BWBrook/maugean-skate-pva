@@ -4,6 +4,10 @@ This project uses public evidence to study *Zearaja maugeana* in Macquarie Harbo
 
 **Research in progress.** The [project state](STATE.md) records completed tests and outstanding decisions. The analyses here are conditional research results. They have not been peer-reviewed or adopted as a management assessment.
 
+## Can the population recover?
+
+The [demographic baseline and oxygen stress tests](docs/evidence/baseline/README.md) show why replacement at low density can coexist with decline from half of benign carrying capacity. The model's answer depends on which life stages experience competition and low oxygen. These experiments use constructed populations and repeated historical profiles. The [independent review](docs/evidence/baseline/review.md) is pending.
+
 ## What the monitoring analysis found
 
 The [six-survey assessment](docs/evidence/v1-hindcast-report.md) separates a rise across shared seasons in 2023 from a later shift towards spring. A constant rate with variable annual counts predicted the next three counts better than any of the biological hypotheses. [Bounds on the effect of net duration](docs/evidence/v1-effort/README.md) show how the number of nets fished for at least one hour in 2022 could test a possible explanation. The estimated probability of adult decline depends strongly on assumed productivity. The [external predictions](docs/evidence/ckmr-freeze/README.md) are frozen. Management comparisons remain open.
@@ -19,7 +23,13 @@ The [six-survey assessment](docs/evidence/v1-hindcast-report.md) separates a ris
 
 ## Reproduce the work
 
-Use [OpenPVA v2.4.0 at the pinned commit](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2) and R 4.6.2 for the recorded runs. The [execution guide](docs/evidence/v1-reproduction.md) covers an isolated installation, quick checks, large experiments and the order of the forecast and scoring steps. With the pinned R library active, one offline command checks the historical records and runs 19 analytical tests, including [replacement and density feedback](docs/evidence/replacement.md), using only the tracked files.
+The [baseline guide](docs/evidence/baseline/reproduce.md) uses a separate [OpenPVA 2.4.1 library](https://github.com/BWBrook/OpenPVA/tree/f63610275738d64e7d08b33d2f4a19344a471c97). With that library active, reproduce the demographic, exposure and restart experiments offline.
+
+```sh
+Rscript --vanilla scripts/check_baseline.R --full
+```
+
+The historical work uses [OpenPVA 2.4.0](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2). Both studies used R 4.6.2. The [historical execution guide](docs/evidence/v1-reproduction.md) covers installation, large experiments and the order of forecast and scoring steps. With the 2.4.0 library active, one offline command checks the historical records and runs 19 analytical tests, including [replacement and density feedback](docs/evidence/replacement.md).
 
 ```sh
 Rscript --vanilla scripts/check_public_evidence.R

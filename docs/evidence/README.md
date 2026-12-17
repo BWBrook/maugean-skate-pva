@@ -2,6 +2,8 @@
 
 ## Before projection
 
+- [Demographic baseline, recovery and oxygen stress tests](baseline/README.md) with [calculations](baseline/methods.md), [reproduction](baseline/reproduce.md) and [independent review questions](baseline/review.md)
+
 - [Hatchlings needed for replacement and the interaction between abundance scale and density feedback](replacement.md)
 - [OpenPVA feedback and standalone examples](../openpva-v2.5-backlog.md)
 

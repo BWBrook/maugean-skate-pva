@@ -1,5 +1,7 @@
 # Reproducing the verification and conditional hindcast
 
+For the subsequent demographic and environmental stress tests use the [baseline guide](baseline/reproduce.md) and its separate OpenPVA 2.4.1 library.
+
 Run from a clean project root. The tracked data are sufficient. [Source reconstruction](../../data/README.md) is optional. All commands below use base or recommended R packages plus OpenPVA. The recorded runs used R 4.6.2 on Linux and the [OpenPVA v2.4.0 release commit](https://github.com/BWBrook/OpenPVA/tree/4ae7f5826da440ee93c8c9100be5cf17fef25bf2). The installed package is separate from the development checkout.
 
 ## Environment
