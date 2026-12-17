@@ -1,0 +1,41 @@
+# Demographic baseline and environmental stress tests
+
+*17 December 2026 · Design recorded before running these experiments · Phase 3C.4*
+
+Which assumptions determine whether the animal can replace itself? Can a population be continued across the January 2026 boundary without losing history? Does keeping years of oxygen measurements intact improve predictions of prolonged exposure? These questions can be tested independently of fishing effort. The [earlier equilibrium exercise](../replacement.md) already established that choice of denominator and maturity schedule matters. The monitoring patterns and the oxygen series are known. The blocked comparisons below are retrospective.
+
+## Scope and separation
+
+Use the [parameter table](../../../data/parameter-evidence.csv) and [age schedules](../../../data/vital-rates.csv) with OpenPVA 2.4.1 at `f63610275738d64e7d08b33d2f4a19344a471c97` for new work. Keep the forecast and scoring files, analysis code and 2.4.0 environment intact. No new survey fits, external outcomes, management rankings, absolute extinction probabilities, pedigree reconstruction or estimates of future event frequency. The new tests are conditional calculations and small software checks, ahead of independent review.
+
+## A. Regulation and recovery
+
+Use the ten combinations of maturity, age cap and background mortality from [the replacement table](../replacement.csv). Keep breeding and juvenile survival fixed within a comparison. Start with the operational low-density rates. A second productivity control at age limit 13 uses the geometric midpoint between replacement and operational lifetime daughters, adjusted through hatch survival. Exact low-density replacement has no restoring feedback. Include it as a neutral control. Also show the unconstrained operational growth rate.
+
+Calibrate Beverton–Holt and Ricker feedback to give replacement at the design capacity of 10,000 free swimmers of both sexes, excluding eggs. Use the number at the start of each month. Act either on egg production or on survival throughout ages 0 and 1, spreading the log multiplier uniformly over 24 monthly steps. Compare equilibrium egg loads and mature female counts, check the full stationary vector, and check local stability of the age and egg system. Test rescaling abundance and capacity together. Separate this control from the [absolute size constraints](../replacement.md).
+
+At equilibrium remove half of all free swimmers, leaving deposited eggs intact. Also halve all cohorts together. Record fractions of the original free swimmers and mature females at years 1, 5, 10 and 27 and time to recovery. Define sustained recovery at annual resolution as the first year at or above 90% with no subsequent annual census below 90% through year 27. Report non-recovery as censored. Examine the timing of recruitment after removal. These tests begin at constructed equilibria. Do not turn on regulation partway through a density-independent history.
+
+## B. Carry the history across January
+
+Continue the [unweighted biological reconstructions](../v1-handoff/README.md) under H0, HE, HJ, HA, HM and HX using the reference response parameters and both historical backgrounds. HQ shares the H0 population. Use a four-month acute window in the affected histories. Preserve zones, sex, age in months, irreversible maturity, all seven elapsed egg ages, deposition depth and marked adults. Use one exposure process at a time. Reconstruct the historical months from November 2018 to December 2025, checking against V1. Compare a continuous trajectory with one split at January 2026, then apply an explicitly dated historical analogue. Include a November census at the beginning of the month and check the first seven hatches and every month of survival and laying. Keep the post-2024 residual fishing rate after the boundary. No further acute event in this exercise.
+
+Check strict individual and capsule accounting, no movement to Bathurst, serial and two-worker equality at fixed seed, and a saved state with the random stream restored. Compare individual means with deterministic expectations in density-independent examples. Use 64 independent initial roundings and demographic streams per case at a test size of 800, months 1, 7, 10 and 12. Investigate discrepancies above 4.5 Monte Carlo standard errors, or any discrepancy at zero variance beyond numerical tolerance. Do not count these correlated comparisons as independent tests. A stochastic density response need not equal its value at the mean population.
+
+## C. Environmental sequence checks
+
+Use the [direct sonde measurements](../../../data/historical-forcing-monthly-2011-2025.csv) from January 2012 to December 2023, with no recorded injection. Repeat on 2014–23 for both those observations and the [six-station series](../v1-oxygen/matched-profiles.csv). The primary layers are 5–15 m and deeper than 15 m. Retain all three zones together. Check shallow exposure separately where available. The six stations form a sensitivity comparison with the same underlying source.
+
+Leave out one complete year at a time. Compare the empirical ensemble of whole training years with an ensemble drawing each calendar month independently from training years, keeping all zones and layers together within a month. Include the training calendar-month median as a deterministic reference. The first two schemes give identical marginal distributions at each calendar month. The main test is the **longest run of consecutive monthly observations below 40% saturation within a year**. Use an exact probability calculation and the sum of squared differences between predicted and observed exceedance indicators over lengths 1–12. Smaller is better. Also examine run lengths at 30%, month-to-month changes, the monthly threshold probabilities and a July–June calendar. Report per-year differences and their direction. Check performance when the training years strictly precede the test year, with at least four training years. No independent-month standard errors or forecasts of daily hypoxia.
+
+## D. Replacement under repeated exposure
+
+Use the operational age schedule, the post-2024 fishing hazard and a periodic environment. Construct a next-generation matrix indexed by month of laying and natal zone. It must follow egg survival through each of seven months, age-specific survival, dispersal and subsequent reproduction. Vary the potential hatchlings per active female to obtain one daughter generation per generation at low density. Verify selected thresholds by independent monthly projection over a full period, retaining eggs present across the seam. Check invariance to calendar rotation, a homogeneous life table and a change in the separate egg and hatch terms at fixed product.
+
+Repeat the full 2012–23 sequence, each contiguous three-year window and the training-period monthly means. Compare the two 2014–23 station panels on the same calendar. Test the effects of order by reversing whole years while preserving months within each year. Include no additional oxygen mortality, egg-only and juvenile-only responses, with an explicit combined sensitivity. Test depth allocation, the maturity alternative and response midpoint sensitivity. Apply each layer's mortality to eggs in that layer before pooling. Keep the V1 juvenile exposure convention as one scenario. Distinguish potential hatchlings before oxygen loss from the number surviving that loss.
+
+Separately repeat an additional 25% conditional loss of animals aged at least four years over January–April once every 3, 6 or 12 years, with no other oxygen mortality. Compare with the no-event baseline. These intervals are stress tests. Neither frequency nor transfer of tag mortality to the population is estimated here. Report thresholds outside the specified hatch range and distinguish thresholds above probability one at fixed egg output.
+
+## Checks before review
+
+Keep new results and scripts distinct from the frozen analysis. Verify the OpenPVA time, role, movement and density contracts on both sides of the upgrade. Compare all published numerical tables with clean runs and check the prior records against Git. Document corrections, failed checks, any design changes, and which comparisons remain untested. Stop for external review before any substantial stochastic projections or decisions.

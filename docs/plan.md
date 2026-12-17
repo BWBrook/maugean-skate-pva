@@ -74,6 +74,8 @@ Catch structural ecological flaws, parameter-scale mismatches, or missing manage
 
 **Decision on 15 December 2026.** The [monitoring assessment](evidence/v1-hindcast-report.md), [exposure tests](evidence/v1-oxygen/sensitivity/README.md) and [evidence on egg collections](evidence/v1-oxygen/eggs.md) leave both the observation process and the link from operations to occupied habitat unresolved. Prioritise the [survey effort analysis](evidence/v1-survey-design.md) and the availability of stage-specific depth and search records. Keep prospective rankings on hold and leave the separate [external comparison](evidence/ckmr-preregistration-lock.md) sealed. The [project state](../STATE.md) gives the current decision and next steps.
 
+**3C.4** Run the [baseline and exposure checks](evidence/baseline/design.md) in isolation with OpenPVA 2.4.1 before the next independent review. Keep the 2.4.0 historical analysis frozen.
+
 ### Phase 3D — `V4–V5` Value of Information, genetics/pedigree diagnostics & final cross-lab audit
 - Extend analyses to Value of Information (`EVPI`, `EVSI`), pedigree/inbreeding (`G0–G3`, `M0–M2`), and long-horizon diagnostics once simpler management comparisons are credible.
 - Complete independent cross-lab audit (`gpt-6.3-astra` + `claude-fable-5-2`) of code, outputs, and interpretation before drafting any policy brief or manuscript (`living-paper`) if Barry triggers one.

@@ -1,10 +1,12 @@
 # Maugean skate PVA project state
 
-*16 December 2026 · Phase 3C.3 complete · Stage B frozen · projection checks under way*
+*17 December 2026 · Phase 3C.4 under way · Stage B frozen*
 
 **Decision.** Retain the population and egg history. Keep management rankings and the external comparison on hold. The [monitoring assessment](docs/evidence/v1-hindcast-report.md) has limited predictive skill, and [oxygen exposure](docs/evidence/v1-oxygen/README.md) depends on which stations stand in for occupied habitat. Historical model weights cannot supply probabilities for management effects.
 
-## Work that can proceed independently
+## Work in progress
+
+The [baseline design](docs/evidence/baseline/design.md) separates equilibrium, calendar transfer, environmental prediction and low-density replacement tests. New work uses OpenPVA 2.4.1 in a separate library. Historical analyses retain 2.4.0.
 
 The [first replacement checks](docs/evidence/replacement.md) put the requirement at 6.69 or 8.42 hatchlings per breeding female per year with the two maturity schedules at age limit 13. These are deterministic thresholds. The same two abundance interpretations that give identical historical catch-rate predictions can imply opposite growth directions if we fix one absolute carrying capacity.
 
