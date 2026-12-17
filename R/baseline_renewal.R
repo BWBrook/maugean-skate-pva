@@ -1,8 +1,7 @@
 # Periodic linear low-density life cycle. Types index the zone and the
 # first exposure month of a newly laid egg. A parent contributes at most
 # once on each birthday. There is no reproduction at hatching.
-baseline_nextgen <- function(ctx, path, share = ctx$bundle$params$egg_depth_deep_share,
-                             H = ctx$schedule$params$H, E = ctx$schedule$params$E) {
+baseline_kernel <- function(ctx, path, share, H, E) {
   p <- ctx$schedule$params
   tau <- ctx$tau
   n <- length(path)
@@ -47,6 +46,12 @@ baseline_nextgen <- function(ctx, path, share = ctx$bundle$params$egg_depth_deep
       K[rows, cols] <- K[rows, cols] + U * (mat[a+1L]*p$b*E)
     }
   }
+  K
+}
+
+baseline_perron <- function(K, H, E) {
+  n <- ncol(K) %/% 3L
+  stopifnot(nrow(K) == 3L*n, ncol(K) == 3L*n)
   # The next-generation matrix can be imprimitive. Use the real positive
   # Perron root, not the first of several tied moduli returned by eigen().
   ev <- eigen(K)
@@ -59,6 +64,11 @@ baseline_nextgen <- function(ctx, path, share = ctx$bundle$params$egg_depth_deep
             abs(max(Mod(ev$values))-rho) < 1e-9, residual < 1e-8, all(weights > 0))
   list(rho = rho, laying = matrix(weights, nrow = 3L), residual = residual,
        yield = E*H/rho, H_star = H/rho, E_star = E/rho)
+}
+
+baseline_nextgen <- function(ctx, path, share = ctx$bundle$params$egg_depth_deep_share,
+                             H = ctx$schedule$params$H, E = ctx$schedule$params$E) {
+  baseline_perron(baseline_kernel(ctx, path, share, H, E), H, E)
 }
 
 # Construct a state at the start of phase one from the periodic laying
