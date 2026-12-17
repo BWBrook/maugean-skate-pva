@@ -1,4 +1,4 @@
-# Native OpenPVA v2.4.0 monthly egg-stage seasonal prototype (dt = 1/12 yr).
+# Native OpenPVA 2.4 monthly egg-stage seasonal prototype (dt = 1/12 yr).
 # Represents eggs explicitly as living OpenPVA individuals with stage == "egg"
 # and age in 0..(incubation_months - 1), transitioning natively via step_age()
 # + step_assign() into stage == "free_swimming" while retaining mother_id,
@@ -29,6 +29,10 @@ build_seasonal_native_model <- function(
     acute_hypoxia_mode = c("unresolved_catastrophe", "resolved_do_extremes"),
     overrides = list(),
     name = "maugean_skate_seasonal_native") {
+  # Preserve the v2.4.0 acceptance run alongside the 2.4.1 role annotation.
+  demographic_assignment <- if ("role" %in% names(formals(OpenPVA::step_assign))) {
+    function(model, ...) OpenPVA::step_assign(model, ..., role = "demography")
+  } else OpenPVA::step_assign
   demand_system <- match.arg(demand_system)
   do_response_mode <- match.arg(do_response_mode)
   acute_hypoxia_mode <- match.arg(acute_hypoxia_mode)
@@ -264,7 +268,7 @@ build_seasonal_native_model <- function(
 
   if (incubation_months > 0L) {
     mod <- mod |>
-      OpenPVA::step_assign(
+      demographic_assignment(
         name = "egg_hatching",
         field = "stage",
         value = "free_swimming",
@@ -279,7 +283,7 @@ build_seasonal_native_model <- function(
       value = FALSE,
       select = ~ released_new & (age - incubation_months) >= 24L
     ) |>
-    OpenPVA::step_assign(
+    demographic_assignment(
       name = "maturation",
       field = "mature",
       value = TRUE,
@@ -308,14 +312,14 @@ build_seasonal_native_model <- function(
 
   if (incubation_months > 0L) {
     mod <- mod |>
-      OpenPVA::step_assign(
+      demographic_assignment(
         name = "assign_egg_depth_deep",
         field = "depth_stratum",
         value = ">15m",
         eligible = ~ stage == "egg" & depth_stratum == "unset",
         probability = ~egg_depth_deep_share
       ) |>
-      OpenPVA::step_assign(
+      demographic_assignment(
         name = "assign_egg_depth_shallow",
         field = "depth_stratum",
         value = "0-15m",

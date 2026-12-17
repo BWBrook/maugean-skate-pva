@@ -1,5 +1,5 @@
 # Annual post-breeding (dt = 1 yr, 1 Nov boundary) Maugean skate PVA blueprint
-# built on OpenPVA v2.4.0's native pva_model() + step_*() authoring layer.
+# Built on the OpenPVA 2.4 authoring layer.
 # Phase 3B.1 fixes:
 # - Rebuilds supplied schedule when overrides change max_age (preserving maturity_col/longevity_mode) & guards age >= max_age
 # - Propagates bundle$params$captive_release_annual_n & captive_release_age dynamically unless explicitly overridden
@@ -31,6 +31,10 @@ build_annual_model <- function(
     acute_hypoxia_mode = c("unresolved_catastrophe", "resolved_do_extremes"),
     overrides = list(),
     name = "maugean_skate_annual") {
+  # Preserve the v2.4.0 acceptance run alongside the 2.4.1 role annotation.
+  demographic_assignment <- if ("role" %in% names(formals(OpenPVA::step_assign))) {
+    function(model, ...) OpenPVA::step_assign(model, ..., role = "demography")
+  } else OpenPVA::step_assign
   demand_system <- match.arg(demand_system)
   do_response_mode <- match.arg(do_response_mode)
   acute_hypoxia_mode <- match.arg(acute_hypoxia_mode)
@@ -238,7 +242,7 @@ build_annual_model <- function(
       value = FALSE,
       select = ~released_new
     ) |>
-    OpenPVA::step_assign(
+    demographic_assignment(
       name = "maturation",
       field = "mature",
       value = TRUE,
