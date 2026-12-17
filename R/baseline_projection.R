@@ -3,8 +3,23 @@
 # first exposure next month. All density inputs are both sexes without eggs.
 
 baseline_dates <- function(start, n) {
-  stopifnot(length(start) == 1L, format(as.Date(start), "%d") == "01", n > 0, n == as.integer(n))
+  stopifnot(length(start) == 1L, format(as.Date(start), "%d") == "01",
+            length(n) == 1L, is.finite(n), n > 0, n == as.integer(n))
   seq(as.Date(start), by = "month", length.out = n)
+}
+
+baseline_rates_ok <- function(step) {
+  z <- .V1_ZONES
+  a <- step$egg_surv_month_shallow
+  b <- step$egg_surv_month_deep
+  s <- c(step$juv_surv_th, step$juv_surv_sb, step$juv_surv_wha, step$adult_mult)
+  P <- step$transition
+  stopifnot(identical(names(a), z), identical(names(b), z),
+            length(s) == 4L, length(step$adult_mult) == 1L,
+            all(is.finite(c(a, b, s))), min(a, b, s) >= 0, max(a, b, s) <= 1,
+            identical(dimnames(P), list(z, z)), min(P) >= 0,
+            max(abs(rowSums(P)-1)) < 1e-12)
+  invisible(TRUE)
 }
 
 baseline_path <- function(ctx, field, response, start = "2026-01-01",
@@ -15,11 +30,20 @@ baseline_path <- function(ctx, field, response, start = "2026-01-01",
   p <- ctx$bundle$params
   n <- dim(field)[1]
   dates <- baseline_dates(start, n)
+  # Reordering whole years and replaying analogues are intentional.
+  # A shifted seasonal calendar or ambiguous source cell is not.
+  stamp <- dimnames(field)[[1]]
+  bands <- dimnames(field)[[3]]
   stopifnot(length(dim(field)) == 3L, identical(dimnames(field)[[2]], .V1_ZONES),
-            all(c("5-15m", ">15m", egg_band) %in% dimnames(field)[[3]]),
-            egg_band %in% c("5-15m", "0-5m"),
-            all(is.finite(field)), all(field >= 0), juvenile_mid >= 0, juvenile_mid <= 1,
-            is.finite(egg_half), is.finite(juvenile_half),
+            length(stamp) == n, all(grepl("^[0-9]{4}-[0-9]{2}$", stamp)),
+            identical(substr(stamp, 6L, 7L), format(dates, "%m")),
+            !anyDuplicated(bands), all(bands %in% c("0-5m","5-15m",">15m")),
+            all(c("5-15m", ">15m", egg_band) %in% bands),
+            length(egg_band) == 1L, egg_band %in% c("5-15m", "0-5m"),
+            all(is.finite(field)), all(field >= 0), length(juvenile_mid) == 1L,
+            juvenile_mid >= 0, juvenile_mid <= 1, length(response) == 1L,
+            length(egg_half) == 1L, is.finite(egg_half),
+            length(juvenile_half) == 1L, is.finite(juvenile_half),
             length(fishing) == 1L, fishing >= 0, fishing < 1,
             length(adult_loss) == 1L, adult_loss >= 0, adult_loss < 1,
             response %in% c("none","egg","juvenile","both","move"),
@@ -95,7 +119,9 @@ baseline_project <- function(ctx, init, path, dd = NULL, share = ctx$bundle$para
   dates <- baseline_dates(init$date, length(path)+1L)
   if (!identical(names(path), as.character(dates[-length(dates)])))
     stop("Path must begin at the state date and be monthly without gaps")
-  stopifnot(length(path) > 0L, share >= 0, share <= 1, E >= 0, hatch >= 0, hatch <= 1,
+  stopifnot(length(path) > 0L, length(share) == 1L, share >= 0, share <= 1,
+            length(E) == 1L, is.finite(E), E >= 0, length(hatch) == 1L, hatch >= 0, hatch <= 1,
+            is.null(dd) || dd$locus %in% c("fertility", "nursery", "none"),
             identical(dim(init$fish), c(3L, 2L*n)),
             identical(dim(init$mature), dim(init$fish)), identical(dim(init$marked), dim(init$fish)),
             identical(dim(init$upper), c(3L, tau)), identical(dim(init$deep), dim(init$upper)),
@@ -123,9 +149,8 @@ baseline_project <- function(ctx, init, path, dd = NULL, share = ctx$bundle$para
   if (retain) states <- list(init)
   for (i in seq_along(path)) {
     step <- path[[i]]
+    baseline_rates_ok(step)
     P <- t(step$transition)
-    stopifnot(identical(rownames(P), .V1_ZONES), identical(colnames(P), .V1_ZONES),
-              min(P) >= 0, max(abs(colSums(P)-1)) < 1e-12)
     jr <- c(step$juv_surv_th, step$juv_surv_sb, step$juv_surv_wha)
     s <- ctx$surv * step$adult_mult
     s[, young] <- ctx$surv[, young] * jr

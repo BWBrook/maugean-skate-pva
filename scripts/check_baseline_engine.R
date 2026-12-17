@@ -127,5 +127,14 @@ if ("--write" %in% args) {
   write.csv(records, audit, row.names = FALSE)
 }
 stopifnot(identical(records, read.csv(audit)))
-print(v1_engine_fingerprint())
+engine_hash <- v1_engine_fingerprint()
+print(engine_hash)
+if (getRversion() == "4.6.2") {
+  expected <- if (modern) {
+    c("285", "6c5c3a24108cc0ca4ba7df4af0a0053ee05d10d40a285c3735bf51dca8a7f09c")
+  } else {
+    c("280", "82376fe5803cb85419127a14ad1461c8137ba675fca24f786455b9034fd88465")
+  }
+  stopifnot(identical(unname(engine_hash), expected))
+}
 cat(engine, "passed the time, role, accounting, movement and cross-release tests.\n")

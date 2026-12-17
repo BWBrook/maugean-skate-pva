@@ -95,3 +95,32 @@ base <- subset(z, response == "none" & scenario == "reference")
 stopifnot(diff(range(base$yield_star)) < 1e-9,
           all(subset(z, scenario == "reference")$yield_star >= min(base$yield_star)-1e-10))
 baseline_table(z, "renewal", write)
+
+# Diagnostic added after the regulated trajectories. With density held
+# fixed, every reproductive path receives the same factor D. Confirm
+# this by editing the two annual survival entries or each laying pulse,
+# then closing the periodic stock under those adjusted rates.
+joint <- subset(z, response == "both" & panel == "direct" & series == "chronological" &
+                scenario == "reference")
+stopifnot(nrow(joint) == 1L)
+r <- ctx$mlt$R0
+rho <- joint$rho
+q <- c(BH = (rho-1)/(r-1), Ricker = log(rho)/log(r))
+at_half <- c(BH = rho*OpenPVA::beverton_holt_multiplier(.5, 1, r),
+             Ricker = rho*OpenPVA::ricker_multiplier(.5, 1, r))
+stopifnot(abs(rho*OpenPVA::beverton_holt_multiplier(q[1], 1, r)-1) < 1e-10,
+          abs(rho*OpenPVA::ricker_multiplier(q[2], 1, r)-1) < 1e-10)
+path <- baseline_path(ctx, panels$direct, "both")
+for (fixed in c("fertility","nursery")) {
+  mod <- ctx
+  if (fixed == "fertility") {
+    mod$schedule$params$E <- ctx$schedule$params$E / rho
+  } else {
+    mod$schedule$female$p_surv[1:2] <- ctx$schedule$female$p_surv[1:2] / sqrt(rho)
+    mod$surv[, ctx$age < 24L] <- ctx$surv[, ctx$age < 24L] / rho^(1/24)
+  }
+  adjusted <- baseline_nextgen(mod, path)
+  stopifnot(abs(adjusted$rho - 1) < 1e-10)
+  baseline_periodic_check(mod, path, p$egg_depth_deep_share, adjusted)
+}
+print(data.frame(fixed_ratio_at_replacement = q, rho_if_fixed_at_half = at_half))

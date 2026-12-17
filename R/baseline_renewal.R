@@ -16,11 +16,9 @@ baseline_kernel <- function(ctx, path, share, H, E) {
   yp <- op <- vector("list", n)
   for (i in seq_len(n)) {
     u <- path[[i]]
+    baseline_rates_ok(u)
     T <- u$transition
     j <- c(u$juv_surv_th, u$juv_surv_sb, u$juv_surv_wha)
-    stopifnot(identical(dimnames(T), list(zone, zone)), min(T) >= 0,
-              max(abs(rowSums(T)-1)) < 1e-12, min(j, u$adult_mult) >= 0,
-              max(j, u$adult_mult) <= 1)
     yp[[i]] <- t(T * j)
     op[[i]] <- t(T * u$adult_mult)
   }

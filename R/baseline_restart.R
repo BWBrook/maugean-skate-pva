@@ -130,8 +130,8 @@ baseline_checkpoint <- function(case, seed) {
               all(stock$n_start == c(800L, head(stock$n_end, -1L))))
     list(rows = rows, rng = .Random.seed)
   }
-  a <- driver(FALSE)
-  b <- driver(TRUE)
+  a <- .with_isolated_rng(seed, driver(FALSE))
+  b <- .with_isolated_rng(seed, driver(TRUE))
   stopifnot(identical(a, b))
   invisible(TRUE)
 }
